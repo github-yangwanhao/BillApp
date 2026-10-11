@@ -19,13 +19,14 @@
         android:layout_gravity="center"
         android:paddingBottom="8dp" />
 
-    <!-- 年月切换栏 -->
+    <!-- 年月切换栏（中间标题可点击，切换日历/滚轮） -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingVertical="8dp">
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
 
         <TextView
             android:id="@+id/tvPrevMonth"
@@ -39,15 +40,38 @@
             android:focusable="true"
             android:contentDescription="上一月" />
 
-        <TextView
-            android:id="@+id/tvYearMonth"
+        <!-- 🔥 整块可点击：切换日历/滚轮模式 -->
+        <LinearLayout
+            android:id="@+id/llYearMonthHeader"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="2026年9月"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:gravity="center" />
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackground"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp">
+
+            <TextView
+                android:id="@+id/tvYearMonth"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="2026年9月"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="#333333" />
+
+            <!-- 🔥 上下箭头：日历模式朝下，滚轮模式朝上（代码里旋转 180°） -->
+            <ImageView
+                android:id="@+id/ivSwitchArrow"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="6dp"
+                android:src="@drawable/ic_arrow_down"
+                android:contentDescription="切换模式" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/tvNextMonth"
@@ -63,32 +87,87 @@
 
     </LinearLayout>
 
-    <!-- 周几标题（中文） -->
+    <!-- ==================== 日历模式容器 ==================== -->
     <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingVertical="8dp">
-
-        <TextView style="@style/DayOfWeekStyle" android:text="一" />
-        <TextView style="@style/DayOfWeekStyle" android:text="二" />
-        <TextView style="@style/DayOfWeekStyle" android:text="三" />
-        <TextView style="@style/DayOfWeekStyle" android:text="四" />
-        <TextView style="@style/DayOfWeekStyle" android:text="五" />
-        <TextView style="@style/DayOfWeekStyle" android:text="六" />
-        <TextView style="@style/DayOfWeekStyle" android:text="日" />
-
-    </LinearLayout>
-
-    <!-- 日期网格：高度设为 0dp + weight=1 填满剩余空间 -->
-    <android.widget.GridLayout
-        android:id="@+id/glDays"
+        android:id="@+id/calendarContainer"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:rowCount="6"
-        android:columnCount="7"
-        android:layout_marginBottom="16dp" />
+        android:orientation="vertical">
+
+        <!-- 周几标题（中文） -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <TextView style="@style/DayOfWeekStyle" android:text="一" />
+            <TextView style="@style/DayOfWeekStyle" android:text="二" />
+            <TextView style="@style/DayOfWeekStyle" android:text="三" />
+            <TextView style="@style/DayOfWeekStyle" android:text="四" />
+            <TextView style="@style/DayOfWeekStyle" android:text="五" />
+            <TextView style="@style/DayOfWeekStyle" android:text="六" />
+            <TextView style="@style/DayOfWeekStyle" android:text="日" />
+
+        </LinearLayout>
+
+        <!-- 日期网格 -->
+        <android.widget.GridLayout
+            android:id="@+id/glDays"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:rowCount="6"
+            android:columnCount="7"
+            android:layout_marginBottom="16dp" />
+    </LinearLayout>
+
+    <!-- ==================== 滚轮模式容器（默认隐藏） ==================== -->
+    <FrameLayout
+        android:id="@+id/wheelContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone">
+
+        <!-- 🔥 中间灰色高亮条（视觉上标出"选中行"） -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_gravity="center"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:background="@drawable/bg_wheel_selection" />
+
+        <!-- 三列滚轮 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:gravity="center">
+
+            <cn.yangwanhao.billapp.ui.widget.WheelView
+                android:id="@+id/wheelYear"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+
+            <cn.yangwanhao.billapp.ui.widget.WheelView
+                android:id="@+id/wheelMonth"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+
+            <cn.yangwanhao.billapp.ui.widget.WheelView
+                android:id="@+id/wheelDay"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+
+        </LinearLayout>
+    </FrameLayout>
 
     <!-- 底部按钮 -->
     <LinearLayout

@@ -8,12 +8,15 @@ import android.util.TypedValue
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import cn.yangwanhao.billapp.R
+import cn.yangwanhao.billapp.ui.widget.WheelView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import cn.yangwanhao.billapp.R
 import java.util.Calendar
 
 class CustomDatePickerDialog(
@@ -39,6 +42,17 @@ class CustomDatePickerDialog(
     // 用于月份切换动画
     private var isAnimating = false
 
+    // ========== 🔥 滚轮相关 ==========
+    /** 当前是否处于滚轮模式 */
+    private var isWheelMode = false
+
+    /** 年份最小值（默认 2000，够用了） */
+    private val minYear = 2000
+
+    private lateinit var wheelYear: WheelView
+    private lateinit var wheelMonth: WheelView
+    private lateinit var wheelDay: WheelView
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.dialog_custom_date_picker)
@@ -52,9 +66,20 @@ class CustomDatePickerDialog(
         // 默认展开底部抽屉
         behavior.state = BottomSheetBehavior.STATE_EXPANDED
 
+        // 🔥 禁止整块弹窗被上下拖动/下拉关闭
+        // 关窗只能通过"取消"/"确定"/点击外部区域
+        behavior.isHideable = false
+        behavior.isDraggable = false
+
         initViews()
+        initWheelPickers()
         renderCalendar()
+        updateArrowIcon()
     }
+
+    // ============================================================
+    // 初始化：日历模式
+    // ============================================================
 
     private fun initViews() {
         // 上一月
@@ -89,7 +114,6 @@ class CustomDatePickerDialog(
                 val maxYear = maxDate.get(Calendar.YEAR)
                 val maxMonth = maxDate.get(Calendar.MONTH)
                 if (newYear > maxYear || (newYear == maxYear && newMonth > maxMonth)) {
-                    // 已经到达最大月份，不允许继续
                     Toast.makeText(context, "不能选择未来的月份", Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
@@ -104,14 +128,142 @@ class CustomDatePickerDialog(
             }
         }
 
+        // 🔥 点击中间年月标题：切换日历 / 滚轮
+        findViewById<LinearLayout>(R.id.llYearMonthHeader)?.setOnClickListener {
+            togglePickerMode()
+        }
+
         findViewById<TextView>(R.id.btnCancel)?.setOnClickListener {
             dismiss()
         }
 
         findViewById<TextView>(R.id.btnConfirm)?.setOnClickListener {
-            onDateSelected(selectedYear, selectedMonth + 1, selectedDay)
+            // 🔥 滚轮模式下，可能在超边界时未 clamp，这里统一兜底
+            var y = selectedYear
+            var m = selectedMonth
+            var d = selectedDay
+            if (maxDate != null) {
+                val picked = Calendar.getInstance().apply {
+                    set(y, m, d, 0, 0, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                if (picked.after(maxDate)) {
+                    y = maxDate.get(Calendar.YEAR)
+                    m = maxDate.get(Calendar.MONTH)
+                    d = maxDate.get(Calendar.DAY_OF_MONTH)
+                }
+            }
+            onDateSelected(y, m + 1, d)
             dismiss()
         }
+    }
+
+    // ============================================================
+    // 初始化：滚轮模式
+    // ============================================================
+
+    private fun initWheelPickers() {
+        wheelYear = findViewById(R.id.wheelYear)!!
+        wheelMonth = findViewById(R.id.wheelMonth)!!
+        wheelDay = findViewById(R.id.wheelDay)!!
+
+        // ---- 初始化数据 ----
+        val maxYear = maxDate?.get(Calendar.YEAR) ?: currentYear
+        val years = (minYear..maxYear).map { "${it}年" }
+        val months = (1..12).map { "${it}月" }
+        val days = getDayList(selectedYear, selectedMonth)
+
+        wheelYear.setData(years, selectedYear - minYear)
+        wheelMonth.setData(months, selectedMonth)
+        wheelDay.setData(days, selectedDay - 1)
+
+        // ---- 联动 ----
+        wheelYear.setOnValueChangedListener { idx ->
+            selectedYear = minYear + idx
+            displayYear = selectedYear
+            refreshDays()
+            syncHeaderFromWheel()
+        }
+        wheelMonth.setOnValueChangedListener { idx ->
+            selectedMonth = idx
+            displayMonth = idx
+            refreshDays()
+            syncHeaderFromWheel()
+        }
+        wheelDay.setOnValueChangedListener { idx ->
+            selectedDay = idx + 1
+        }
+    }
+
+    /**
+     * 年月变化后重算天数列表（2 月 28/29、4 月 30 等）
+     */
+    private fun refreshDays() {
+        val days = getDayList(selectedYear, selectedMonth)
+        val keepDay = selectedDay.coerceIn(1, days.size)
+        selectedDay = keepDay
+        wheelDay.updateData(days, keepDay - 1)
+    }
+
+    private fun getDayList(year: Int, month0: Int): List<String> {
+        val n = getDaysInMonth(year, month0)
+        return (1..n).map { "${it}日" }
+    }
+
+    private fun getDaysInMonth(year: Int, month0: Int): Int {
+        val c = Calendar.getInstance()
+        c.set(year, month0, 1)
+        return c.getActualMaximum(Calendar.DAY_OF_MONTH)
+    }
+
+    /**
+     * 🔥 切换日历 / 滚轮模式
+     */
+    private fun togglePickerMode() {
+        isWheelMode = !isWheelMode
+        val calendarContainer = findViewById<LinearLayout>(R.id.calendarContainer)
+        val wheelContainer = findViewById<android.widget.FrameLayout>(R.id.wheelContainer)
+
+        if (isWheelMode) {
+            // 切到滚轮：把当前 selected 值同步进去
+            val maxYear = maxDate?.get(Calendar.YEAR) ?: currentYear
+            val years = (minYear..maxYear).map { "${it}年" }
+            val months = (1..12).map { "${it}月" }
+            val days = getDayList(selectedYear, selectedMonth)
+
+            wheelYear.setData(years, selectedYear - minYear)
+            wheelMonth.setData(months, selectedMonth)
+            wheelDay.setData(days, selectedDay - 1)
+
+            calendarContainer?.visibility = LinearLayout.GONE
+            wheelContainer?.visibility = android.widget.FrameLayout.VISIBLE
+        } else {
+            // 切回日历：把滚轮的值反映到日历
+            displayYear = selectedYear
+            displayMonth = selectedMonth
+            renderCalendar()
+
+            wheelContainer?.visibility = android.widget.FrameLayout.GONE
+            calendarContainer?.visibility = LinearLayout.VISIBLE
+        }
+
+        updateArrowIcon()
+    }
+
+    /**
+     * 箭头方向：日历模式朝下，滚轮模式朝上（旋转 180°）
+     */
+    private fun updateArrowIcon() {
+        findViewById<ImageView>(R.id.ivSwitchArrow)?.rotation =
+            if (isWheelMode) 180f else 0f
+    }
+
+    /**
+     * 滚轮滚动时，让顶部的"2026年9月"跟着变
+     */
+    private fun syncHeaderFromWheel() {
+        findViewById<TextView>(R.id.tvYearMonth)?.text =
+            "${selectedYear}年${selectedMonth + 1}月"
     }
 
     /**
