@@ -13,6 +13,16 @@ class ConsumeBillRepository(
         return consumeBillDao.insert(bill)
     }
 
+    /** 🔥 更新账单 */
+    suspend fun updateBill(bill: ConsumeBill) {
+        consumeBillDao.update(bill)
+    }
+
+    /** 🔥 按 ID 查询账单 */
+    suspend fun getBillById(id: Long): ConsumeBill? {
+        return consumeBillDao.getById(id)
+    }
+
     suspend fun deleteBillById(id: Long) {
         consumeBillDao.deleteById(id)
     }

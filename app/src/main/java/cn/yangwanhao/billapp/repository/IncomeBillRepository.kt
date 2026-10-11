@@ -10,6 +10,16 @@ class IncomeBillRepository(
 
     suspend fun insertAll(bills: List<IncomeBill>) = incomeBillDao.insertAll(bills)
 
+    /** 🔥 更新收入账单 */
+    suspend fun updateBill(bill: IncomeBill) {
+        incomeBillDao.update(bill)
+    }
+
+    /** 🔥 按 ID 查询收入账单 */
+    suspend fun getBillById(id: Long): IncomeBill? {
+        return incomeBillDao.getById(id)
+    }
+
     suspend fun deleteBillById(id: Long) = incomeBillDao.deleteById(id)
 
     suspend fun deleteByBillMonth(billMonth: Int) = incomeBillDao.deleteByBillMonth(billMonth)

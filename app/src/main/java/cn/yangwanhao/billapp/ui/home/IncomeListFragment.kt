@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
 import cn.yangwanhao.billapp.common.DateUtil
 import cn.yangwanhao.billapp.databinding.FragmentIncomeListBinding
 import cn.yangwanhao.billapp.ui.adapter.IncomeListAdapter
+import cn.yangwanhao.billapp.ui.home.add.IncomeAddDialogFragment
 
 class IncomeListFragment : Fragment() {
 
@@ -83,8 +84,8 @@ class IncomeListFragment : Fragment() {
     }
 
     // ============================================================
-    //  点击查看详情
-    // ============================================================
+//  点击查看详情（含编辑按钮）
+// ============================================================
     @SuppressLint("DefaultLocale")
     private fun showIncomeDetail(item: IncomeListAdapter.IncomeListItem.IncomeItem) {
         val dateStr = DateUtil.dateIntToDisplay(item.postDate)
@@ -104,7 +105,28 @@ class IncomeListFragment : Fragment() {
             .setTitle("收入详情")
             .setMessage(message)
             .setPositiveButton("确定", null)
+            .setNegativeButton("编辑") { _, _ ->
+                showEditDialog(item.id)
+            }
             .show()
+    }
+
+    // ============================================================
+    //  🔥 打开编辑对话框
+    // ============================================================
+    private fun showEditDialog(billId: Long) {
+        val dialog = IncomeAddDialogFragment.newInstanceForEdit(billId)
+        dialog.setOnSaveSuccessListener {
+            // 编辑成功后刷新列表 + 统计卡片
+            val home = parentFragment as? HomeFragment
+            home?.refreshIncome()
+            // 收入统计需要重新拉取（所属月份 + 金额可能变了）
+            val currentMonth = java.util.Calendar.getInstance().let {
+                it.get(java.util.Calendar.YEAR) * 100 + (it.get(java.util.Calendar.MONTH) + 1)
+            }
+            home?.incomeViewModel?.loadMonthStats(currentMonth)
+        }
+        dialog.show(parentFragmentManager, "EditIncomeDialog")
     }
 
     // ============================================================

@@ -3,6 +3,7 @@ package cn.yangwanhao.billapp.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import cn.yangwanhao.billapp.entity.IncomeBill
 
 @Dao
@@ -13,6 +14,14 @@ interface IncomeBillDao {
 
     @Insert
     suspend fun insertAll(bills: List<IncomeBill>)
+
+    /** 🔥 更新一条收入账单（按主键 ID 覆盖） */
+    @Update
+    suspend fun update(bill: IncomeBill)
+
+    /** 🔥 按 ID 查询单条（编辑时预填数据用） */
+    @Query("SELECT * FROM income_bill WHERE ID = :id LIMIT 1")
+    suspend fun getById(id: Long): IncomeBill?
 
     @Query("DELETE FROM income_bill WHERE ID = :id")
     suspend fun deleteById(id: Long)

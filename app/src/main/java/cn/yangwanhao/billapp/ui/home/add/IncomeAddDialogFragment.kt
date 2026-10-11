@@ -33,6 +33,19 @@ import java.util.*
 
 class IncomeAddDialogFragment : DialogFragment() {
 
+    companion object {
+        private const val ARG_BILL_ID = "arg_bill_id"
+
+        /** 🔥 编辑模式入口：传入要编辑的收入账单 ID */
+        fun newInstanceForEdit(billId: Long): IncomeAddDialogFragment {
+            return IncomeAddDialogFragment().apply {
+                arguments = Bundle().apply {
+                    putLong(ARG_BILL_ID, billId)
+                }
+            }
+        }
+    }
+
     private var _binding: FragmentIncomeAddBinding? = null
     private val binding get() = _binding!!
 
@@ -50,6 +63,22 @@ class IncomeAddDialogFragment : DialogFragment() {
     private var selectedMonth: Int = calendar.get(Calendar.YEAR) * 100 + (calendar.get(Calendar.MONTH) + 1)
 
     private var onSaveSuccess: (() -> Unit)? = null
+
+    // ========== 🔥 编辑模式相关字段 ==========
+    /** 要编辑的账单 ID（null 表示新增） */
+    private val editingBillId: Long?
+        get() = arguments?.getLong(ARG_BILL_ID, -1L)?.takeIf { it > 0 }
+
+    /** 是否是编辑模式 */
+    private val isEditMode: Boolean
+        get() = editingBillId != null
+
+    /** 编辑模式：原始账单（update 时用来保留 createTime） */
+    private var originalBill: IncomeBill? = null
+
+    // ============================================================
+    // 生命周期
+    // ============================================================
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,6 +115,11 @@ class IncomeAddDialogFragment : DialogFragment() {
         initViews()
         loadData()
         setupListeners()
+
+        // 🔥 编辑模式：标题改成"编辑收入"
+        if (isEditMode) {
+            binding.tvTitle.text = "编辑收入"
+        }
     }
 
     override fun onStart() {
@@ -95,6 +129,15 @@ class IncomeAddDialogFragment : DialogFragment() {
             WindowManager.LayoutParams.MATCH_PARENT
         )
     }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+
+    // ============================================================
+    // 初始化
+    // ============================================================
 
     private fun initViews() {
         // 初始化金额：默认0，点击清空，失焦恢复
@@ -110,10 +153,10 @@ class IncomeAddDialogFragment : DialogFragment() {
             }
         }
 
-        // 默认日期
+        // 默认日期（编辑模式下会被 loadBillForEdit 覆盖）
         binding.tvDate.text = dateFormat.format(selectedDate)
 
-        // 默认月份
+        // 默认月份（编辑模式下会被 loadBillForEdit 覆盖）
         updateMonthDisplay()
     }
 
@@ -135,10 +178,15 @@ class IncomeAddDialogFragment : DialogFragment() {
                 categoryList = result.first
                 remarkList = result.second
 
-                // 默认选中第一个分类
-                if (categoryList.isNotEmpty()) {
-                    selectedCategory = categoryList[0]
-                    binding.tvCategory.text = categoryList[0].dictValue
+                if (isEditMode) {
+                    // 🔥 编辑模式：加载原账单并预填
+                    loadBillForEdit()
+                } else {
+                    // 新增模式：默认选中第一个分类
+                    if (categoryList.isNotEmpty()) {
+                        selectedCategory = categoryList[0]
+                        binding.tvCategory.text = categoryList[0].dictValue
+                    }
                 }
 
                 // 加载备注标签
@@ -148,6 +196,50 @@ class IncomeAddDialogFragment : DialogFragment() {
                 Toast.makeText(requireContext(), "加载数据失败", Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    /**
+     * 🔥 编辑模式：从数据库加载账单，预填 UI
+     * 收入账单没有分期，所有字段都可以改。
+     */
+    private suspend fun loadBillForEdit() {
+        val id = editingBillId ?: return
+        val bill = withContext(Dispatchers.IO) {
+            incomeBillRepository.getBillById(id)
+        }
+        if (bill == null) {
+            Toast.makeText(requireContext(), "账单不存在或已被删除", Toast.LENGTH_SHORT).show()
+            dismiss()
+            return
+        }
+        originalBill = bill
+
+        // 金额
+        binding.etAmount.setText(MoneyUtil.fenToYuanStr(bill.amount))
+
+        // 分类
+        val category = categoryList.find { it.id.toInt() == bill.categoryId }
+        if (category != null) {
+            selectedCategory = category
+            binding.tvCategory.text = category.dictValue
+        }
+
+        // 入账日期：yyyyMMdd → "yyyy-MM-dd"
+        val s = bill.postDate.toString().padStart(8, '0')
+        val dateStr = "${s.substring(0, 4)}-${s.substring(4, 6)}-${s.substring(6, 8)}"
+        binding.tvDate.text = dateStr
+        // 同步 calendar，防止后面用户没改日期时保存出错
+        try {
+            selectedDate = dateFormat.parse(dateStr) ?: selectedDate
+            calendar.time = selectedDate
+        } catch (_: Exception) { }
+
+        // 所属月份
+        selectedMonth = bill.billMonth
+        updateMonthDisplay()
+
+        // 备注
+        binding.etRemark.setText(bill.remark)
     }
 
     private fun loadRemarkTags() {
@@ -282,14 +374,29 @@ class IncomeAddDialogFragment : DialogFragment() {
         dialog.show()
     }
 
+    // ============================================================
+    // 保存（新增 + 编辑统一入口）
+    // ============================================================
+
     private fun saveIncome() {
+        if (isEditMode) {
+            saveEditedIncome()
+        } else {
+            saveNewIncome()
+        }
+    }
+
+    /**
+     * 新增模式：保存新收入
+     */
+    private fun saveNewIncome() {
         // 校验金额
         val amountText = binding.etAmount.text.toString().trim()
         if (amountText.isEmpty() || amountText == "0" || amountText == "0.0" || amountText == "0.00") {
             Toast.makeText(requireContext(), "请输入金额", Toast.LENGTH_SHORT).show()
             return
         }
-        // 🔥 关键改动：用 MoneyUtil 走 BigDecimal，避免浮点误差
+        // 🔥 用 MoneyUtil 走 BigDecimal，避免浮点误差
         val amountFen = MoneyUtil.yuanStrToFen(amountText)
         if (amountFen == null || amountFen <= 0) {
             Toast.makeText(requireContext(), "请输入有效金额", Toast.LENGTH_SHORT).show()
@@ -334,8 +441,7 @@ class IncomeAddDialogFragment : DialogFragment() {
 
         lifecycleScope.launch {
             try {
-                // 插入数据库
-                incomeBillRepository.addBill(incomeBill)  // 需要在 IncomeBillRepository 中实现 addBill 方法（目前没有，我们要添加）
+                incomeBillRepository.addBill(incomeBill)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(requireContext(), "收入保存成功", Toast.LENGTH_SHORT).show()
                     onSaveSuccess?.invoke()
@@ -350,12 +456,74 @@ class IncomeAddDialogFragment : DialogFragment() {
         }
     }
 
-    fun setOnSaveSuccessListener(listener: () -> Unit) {
-        onSaveSuccess = listener
+    /**
+     * 🔥 编辑模式：保存修改
+     * 收入账单所有字段都可以改。
+     */
+    private fun saveEditedIncome() {
+        val bill = originalBill ?: return
+
+        // 校验金额
+        val amountText = binding.etAmount.text.toString().trim()
+        val amountFen = MoneyUtil.yuanStrToFen(amountText)
+        if (amountFen == null || amountFen <= 0) {
+            Toast.makeText(requireContext(), "请输入有效金额", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // 校验分类
+        val category = selectedCategory
+        if (category == null) {
+            Toast.makeText(requireContext(), "请选择收入分类", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // 校验备注
+        val remark = binding.etRemark.text.toString().trim()
+        if (TextUtils.isEmpty(remark)) {
+            Toast.makeText(requireContext(), "请输入备注", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // 入账日期
+        val postDateStr = binding.tvDate.text.toString().replace("-", "")
+        val postDate = postDateStr.toIntOrNull()
+        if (postDate == null || postDate < 20200101) {
+            Toast.makeText(requireContext(), "日期无效", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // 所属月份
+        val billMonth = selectedMonth
+
+        // 🔥 使用 copy 保留 createTime 和 id，只改可编辑字段
+        val updated = bill.copy(
+            amount = amountFen,
+            categoryId = category.id.toInt(),
+            postDate = postDate,
+            billMonth = billMonth,
+            remark = remark,
+            updateTime = Date()
+        )
+
+        lifecycleScope.launch {
+            try {
+                incomeBillRepository.updateBill(updated)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(requireContext(), "已保存修改", Toast.LENGTH_SHORT).show()
+                    onSaveSuccess?.invoke()
+                    dismiss()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(requireContext(), "保存失败：${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
+    fun setOnSaveSuccessListener(listener: () -> Unit) {
+        onSaveSuccess = listener
     }
 }

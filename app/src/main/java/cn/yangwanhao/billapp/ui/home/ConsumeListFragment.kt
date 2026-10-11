@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
 import cn.yangwanhao.billapp.common.DateUtil
 import cn.yangwanhao.billapp.databinding.FragmentBillListBinding
 import cn.yangwanhao.billapp.ui.adapter.BillListAdapter
+import cn.yangwanhao.billapp.ui.home.add.AddExpenseDialogFragment
 
 class ConsumeListFragment : Fragment() {
 
@@ -102,8 +103,8 @@ class ConsumeListFragment : Fragment() {
     }
 
     // ============================================================
-    //  点击查看详情
-    // ============================================================
+//  点击查看详情（含编辑按钮）
+// ============================================================
     @SuppressLint("DefaultLocale")
     private fun showBillDetail(bill: BillListAdapter.BillItem) {
         val dateStr = DateUtil.dateIntToDisplay(bill.payDate)
@@ -125,7 +126,22 @@ class ConsumeListFragment : Fragment() {
             .setTitle("账单详情")
             .setMessage(message)
             .setPositiveButton("确定", null)
+            .setNegativeButton("编辑") { _, _ ->
+                showEditDialog(bill.id)
+            }
             .show()
+    }
+
+    // ============================================================
+    //  🔥 打开编辑对话框
+    // ============================================================
+    private fun showEditDialog(billId: Long) {
+        val dialog = AddExpenseDialogFragment.newInstanceForEdit(billId)
+        dialog.setOnSaveSuccessListener {
+            // 编辑成功后刷新列表 + 统计卡片
+            (parentFragment as? HomeFragment)?.refreshConsume()
+        }
+        dialog.show(parentFragmentManager, "EditExpenseDialog")
     }
 
     // ============================================================

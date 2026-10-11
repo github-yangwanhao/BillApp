@@ -1,7 +1,6 @@
 package cn.yangwanhao.billapp.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
@@ -14,6 +13,14 @@ interface ConsumeBillDao {
     /** 插入一条消费账单 */
     @Insert
     suspend fun insert(bill: ConsumeBill): Long
+
+    /** 🔥 更新一条消费账单（按主键 ID 覆盖） */
+    @Update
+    suspend fun update(bill: ConsumeBill)
+
+    /** 🔥 按 ID 查询单条（编辑时预填数据用） */
+    @Query("SELECT * FROM consume_bill WHERE ID = :id LIMIT 1")
+    suspend fun getById(id: Long): ConsumeBill?
 
     /** 批量插入（用于文件导入） */
     @Insert

@@ -44,6 +44,19 @@ import java.util.Locale
 
 class AddExpenseDialogFragment : DialogFragment() {
 
+    companion object {
+        private const val ARG_BILL_ID = "arg_bill_id"
+
+        /** 🔥 编辑模式入口：传入要编辑的账单 ID */
+        fun newInstanceForEdit(billId: Long): AddExpenseDialogFragment {
+            return AddExpenseDialogFragment().apply {
+                arguments = Bundle().apply {
+                    putLong(ARG_BILL_ID, billId)
+                }
+            }
+        }
+    }
+
     private var _binding: FragmentAddExpenseBinding? = null
     private val binding get() = _binding!!
 
@@ -71,6 +84,22 @@ class AddExpenseDialogFragment : DialogFragment() {
 
     private var onSaveSuccess: (() -> Unit)? = null
 
+    // ========== 🔥 编辑模式相关字段 ==========
+    /** 要编辑的账单 ID（null 表示新增） */
+    private val editingBillId: Long?
+        get() = arguments?.getLong(ARG_BILL_ID, -1L)?.takeIf { it > 0 }
+
+    /** 是否是编辑模式 */
+    private val isEditMode: Boolean
+        get() = editingBillId != null
+
+    /** 编辑模式：原始账单（update 时用来保留不可改的字段） */
+    private var originalBill: ConsumeBill? = null
+
+    // ============================================================
+    // 生命周期
+    // ============================================================
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -92,7 +121,14 @@ class AddExpenseDialogFragment : DialogFragment() {
         setupListeners()
         setupInstallmentPreview()
         setupBatchRemark()
-        switchToNormalMode()
+
+        if (isEditMode) {
+            // 🔥 编辑模式：标题改成"编辑账单"，UI 由 loadBillForEdit 决定
+            binding.tvTitle.text = "编辑账单"
+        } else {
+            // 新增模式：默认常规模式
+            switchToNormalMode()
+        }
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -116,8 +152,21 @@ class AddExpenseDialogFragment : DialogFragment() {
         )
     }
 
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+
+    // ============================================================
+    // 初始化
+    // ============================================================
+
     private fun initViews() {
-        selectNormalMode()
+        // 🔥 编辑模式不初始化"默认常规模式"（否则会覆盖预填数据）
+        if (!isEditMode) {
+            selectNormalMode()
+        }
+
         binding.etDate.setText(dateFormat.format(calendar.time))
         binding.etMonthRangePicker.setText("请选择")
 
@@ -175,14 +224,21 @@ class AddExpenseDialogFragment : DialogFragment() {
                 channelList = result.second
                 remarkList = result.third
 
-                if (categoryList.isNotEmpty()) {
-                    selectedCategory = categoryList[0]
-                    binding.etCategory.setText(categoryList[0].dictValue)
+                if (isEditMode) {
+                    // 🔥 编辑模式：加载原账单并预填
+                    loadBillForEdit()
+                } else {
+                    // 新增模式：默认选中第一个分类和渠道
+                    if (categoryList.isNotEmpty()) {
+                        selectedCategory = categoryList[0]
+                        binding.etCategory.setText(categoryList[0].dictValue)
+                    }
+                    if (channelList.isNotEmpty()) {
+                        selectedChannel = channelList[0]
+                        binding.etPayChannel.setText(channelList[0].dictValue)
+                    }
                 }
-                if (channelList.isNotEmpty()) {
-                    selectedChannel = channelList[0]
-                    binding.etPayChannel.setText(channelList[0].dictValue)
-                }
+
                 loadRemarkTags()
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -190,6 +246,83 @@ class AddExpenseDialogFragment : DialogFragment() {
             }
         }
     }
+
+    /**
+     * 🔥 编辑模式：从数据库加载账单，预填 UI
+     *
+     * - 常规账单：预填所有字段，隐藏"常规/分期"切换
+     * - 分期账单：只预填金额和备注，隐藏日期/分类/渠道/切换
+     */
+    private suspend fun loadBillForEdit() {
+        val id = editingBillId ?: return
+        val bill = withContext(Dispatchers.IO) {
+            consumeBillRepository.getBillById(id)
+        }
+        if (bill == null) {
+            Toast.makeText(requireContext(), "账单不存在或已被删除", Toast.LENGTH_SHORT).show()
+            dismiss()
+            return
+        }
+        originalBill = bill
+
+        // 隐藏"常规/分期"切换（编辑时不允许改类型）
+        binding.modeSwitchContainer.visibility = View.GONE
+
+        // 金额和备注：两种账单都要预填
+        binding.etAmount.setText(MoneyUtil.fenToYuanStr(bill.amount))
+        binding.etRemark.setText(bill.remark)
+
+        if (bill.billKind == "INSTALLMENT") {
+            // ===== 分期账单：只允许改金额和备注 =====
+            // 内部状态对齐（防止误判，虽然 saveBill 已提前分支）
+            binding.btnInstallmentMode.isSelected = true
+            binding.btnNormalMode.isSelected = false
+
+            binding.dateLayout.visibility = View.GONE
+            binding.categoryLayout.visibility = View.GONE
+            binding.payChannelLayout.visibility = View.GONE
+            binding.installmentParams.visibility = View.GONE
+            binding.llRemarkTemplate.visibility = View.GONE
+            binding.rvInstallmentPreview.visibility = View.GONE
+            binding.tvInstallmentCountHint.visibility = View.GONE
+            binding.remarkLayout.visibility = View.VISIBLE
+        } else {
+            // ===== 常规账单：预填所有字段 =====
+            binding.btnNormalMode.isSelected = true
+            binding.btnInstallmentMode.isSelected = false
+
+            binding.dateLayout.visibility = View.VISIBLE
+            binding.categoryLayout.visibility = View.VISIBLE
+            binding.payChannelLayout.visibility = View.VISIBLE
+            binding.remarkLayout.visibility = View.VISIBLE
+            binding.installmentParams.visibility = View.GONE
+            binding.llRemarkTemplate.visibility = View.GONE
+            binding.rvInstallmentPreview.visibility = View.GONE
+            binding.tvInstallmentCountHint.visibility = View.GONE
+
+            // 日期：yyyyMMdd → "yyyy-MM-dd"
+            val s = bill.payDate.toString().padStart(8, '0')
+            binding.etDate.setText("${s.substring(0, 4)}-${s.substring(4, 6)}-${s.substring(6, 8)}")
+
+            // 分类
+            val category = categoryList.find { it.id.toInt() == bill.categoryId }
+            if (category != null) {
+                selectedCategory = category
+                binding.etCategory.setText(category.dictValue)
+            }
+
+            // 支付方式
+            val channel = channelList.find { it.id.toInt() == bill.payChannelId }
+            if (channel != null) {
+                selectedChannel = channel
+                binding.etPayChannel.setText(channel.dictValue)
+            }
+        }
+    }
+
+    // ============================================================
+    // 监听器
+    // ============================================================
 
     private fun setupListeners() {
         binding.tvCancel.setOnClickListener { dismiss() }
@@ -222,6 +355,10 @@ class AddExpenseDialogFragment : DialogFragment() {
         binding.btnNormalMode.setOnClickListener { selectNormalMode() }
         binding.btnInstallmentMode.setOnClickListener { selectInstallmentMode() }
     }
+
+    // ============================================================
+    // 分期相关（保持原有逻辑）
+    // ============================================================
 
     private fun showMonthRangePicker() {
         val dialog = MonthRangePickerDialog(requireContext())
@@ -329,6 +466,8 @@ class AddExpenseDialogFragment : DialogFragment() {
 
     private fun switchToNormalMode() {
         binding.dateLayout.visibility = View.VISIBLE
+        binding.categoryLayout.visibility = View.VISIBLE
+        binding.payChannelLayout.visibility = View.VISIBLE
         binding.installmentParams.visibility = View.GONE
         binding.rvInstallmentPreview.visibility = View.GONE
         binding.tvInstallmentCountHint.visibility = View.GONE
@@ -349,6 +488,10 @@ class AddExpenseDialogFragment : DialogFragment() {
         }
     }
 
+    // ============================================================
+    // 金额校验
+    // ============================================================
+
     private fun validateAmount(amountText: String): Int? {
         val trimmed = amountText.trim()
         if (trimmed.isEmpty() || trimmed == "0" || trimmed == "0.0" || trimmed == "0.00") {
@@ -363,7 +506,7 @@ class AddExpenseDialogFragment : DialogFragment() {
                 return null
             }
         }
-        // 🔥 关键改动：用 MoneyUtil 走 BigDecimal，避免浮点误差
+        // 🔥 用 MoneyUtil 走 BigDecimal，避免浮点误差
         val amountFen = MoneyUtil.yuanStrToFen(trimmed)
         if (amountFen == null || amountFen <= 0) {
             Toast.makeText(requireContext(), "请输入有效的金额", Toast.LENGTH_SHORT).show()
@@ -372,7 +515,18 @@ class AddExpenseDialogFragment : DialogFragment() {
         return amountFen
     }
 
+    // ============================================================
+    // 保存（新增 + 编辑统一入口）
+    // ============================================================
+
     private fun saveBill() {
+        // 🔥 编辑模式走独立分支
+        if (isEditMode) {
+            saveEditedBill()
+            return
+        }
+
+        // 以下是新增模式的原有逻辑
         installmentPreviewAdapter.exitEditing()
 
         if (binding.btnNormalMode.isSelected) {
@@ -505,6 +659,99 @@ class AddExpenseDialogFragment : DialogFragment() {
         }
     }
 
+    // ============================================================
+    // 🔥 编辑模式：保存
+    // ============================================================
+
+    /**
+     * 编辑模式：保存修改
+     *
+     * - 常规账单：所有字段可改
+     * - 分期账单：只改金额和备注，其他字段沿用原值
+     */
+    private fun saveEditedBill() {
+        val bill = originalBill ?: return
+
+        // 金额：两种账单都必须有效
+        val amountFen = validateAmount(binding.etAmount.text.toString()) ?: return
+
+        if (bill.billKind == "INSTALLMENT") {
+            // ===== 分期账单：只改金额和备注 =====
+            val remark = binding.etRemark.text.toString().trim()
+            if (!isRemarkValid(remark)) {
+                Toast.makeText(requireContext(), "请输入备注", Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            val updated = bill.copy(
+                amount = amountFen,
+                remark = remark,
+                updateTime = Date()
+            )
+            doUpdate(updated)
+        } else {
+            // ===== 常规账单：所有字段可改 =====
+            val category = selectedCategory
+            if (category == null) {
+                Toast.makeText(requireContext(), "请选择分类", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val channel = selectedChannel
+            if (channel == null) {
+                Toast.makeText(requireContext(), "请选择支付方式", Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            val dateStr = binding.etDate.text.toString()
+            val payDate = dateStr.replace("-", "").toIntOrNull()
+            if (payDate == null || payDate < 20200101) {
+                Toast.makeText(requireContext(), "日期无效", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val billMonth = payDate / 100
+
+            val remark = binding.etRemark.text.toString().trim()
+            if (!isRemarkValid(remark)) {
+                Toast.makeText(requireContext(), "请输入备注", Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            val updated = bill.copy(
+                amount = amountFen,
+                categoryId = category.id.toInt(),
+                payChannelId = channel.id.toInt(),
+                payDate = payDate,
+                billMonth = billMonth,
+                remark = remark,
+                updateTime = Date()
+            )
+            doUpdate(updated)
+        }
+    }
+
+    /** 统一执行更新 + 回调 */
+    private fun doUpdate(bill: ConsumeBill) {
+        lifecycleScope.launch {
+            try {
+                consumeBillRepository.updateBill(bill)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(requireContext(), "已保存修改", Toast.LENGTH_SHORT).show()
+                    onSaveSuccess?.invoke()
+                    dismiss()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(requireContext(), "保存失败：${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    // ============================================================
+    // 弹窗选择器（分类/渠道/日期）
+    // ============================================================
+
     private fun showCategoryPicker() {
         if (categoryList.isEmpty()) {
             Toast.makeText(requireContext(), "暂无分类数据", Toast.LENGTH_SHORT).show()
@@ -563,14 +810,17 @@ class AddExpenseDialogFragment : DialogFragment() {
         }
     }
 
+    // ============================================================
+    // 对外接口
+    // ============================================================
+
     fun setOnSaveSuccessListener(listener: () -> Unit) {
         onSaveSuccess = listener
     }
 
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
-    }
+    // ============================================================
+    // 模式切换按钮样式
+    // ============================================================
 
     private fun selectNormalMode() {
         binding.btnNormalMode.isSelected = true

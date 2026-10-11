@@ -30,6 +30,7 @@
             android:padding="8dp" />
 
         <TextView
+            android:id="@+id/tvTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -54,6 +55,7 @@
 
     <!-- ==================== 常规/分期切换（固定，不滚动） ==================== -->
     <LinearLayout
+        android:id="@+id/modeSwitchContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
@@ -287,6 +289,7 @@
 
             <!-- ========== 消费分类卡片 ========== -->
             <LinearLayout
+                android:id="@+id/categoryLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_white_rounded"
@@ -330,6 +333,7 @@
 
             <!-- ========== 支付方式卡片 ========== -->
             <LinearLayout
+                android:id="@+id/payChannelLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_white_rounded"
