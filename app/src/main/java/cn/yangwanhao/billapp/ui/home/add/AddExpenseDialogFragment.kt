@@ -328,12 +328,13 @@ class AddExpenseDialogFragment : DialogFragment() {
         binding.tvCancel.setOnClickListener { dismiss() }
         binding.tvClose.setOnClickListener { dismiss() }
         binding.tvSave.setOnClickListener { saveBill() }
-        binding.etDate.setOnClickListener { showDatePicker() }
-        binding.etCategory.setOnClickListener { showCategoryPicker() }
-        binding.etPayChannel.setOnClickListener { showPayChannelPicker() }
+        // 🔥 绑定到整张卡片（父布局），点击任意位置都能触发
+        binding.dateLayout.setOnClickListener { showDatePicker() }
+        binding.categoryLayout.setOnClickListener { showCategoryPicker() }
+        binding.payChannelLayout.setOnClickListener { showPayChannelPicker() }
 
         // 分期月份范围选择（点击弹出对话框）
-        binding.etMonthRangePicker.setOnClickListener {
+        binding.llMonthRangePicker.setOnClickListener {
             if (!binding.btnInstallmentMode.isSelected) {
                 Toast.makeText(requireContext(), "请先切换到分期模式", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
