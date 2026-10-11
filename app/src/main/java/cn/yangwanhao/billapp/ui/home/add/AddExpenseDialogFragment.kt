@@ -22,6 +22,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import cn.yangwanhao.billapp.BillApplication
 import cn.yangwanhao.billapp.R
 import cn.yangwanhao.billapp.common.Constant
+import cn.yangwanhao.billapp.common.MoneyUtil
 import cn.yangwanhao.billapp.databinding.FragmentAddExpenseBinding
 import cn.yangwanhao.billapp.entity.ConsumeBill
 import cn.yangwanhao.billapp.entity.Dict
@@ -354,6 +355,7 @@ class AddExpenseDialogFragment : DialogFragment() {
             Toast.makeText(requireContext(), "请输入金额", Toast.LENGTH_SHORT).show()
             return null
         }
+        // 小数位校验（最多两位）
         if (trimmed.contains(".")) {
             val decimalPart = trimmed.substringAfter(".")
             if (decimalPart.length > 2) {
@@ -361,12 +363,13 @@ class AddExpenseDialogFragment : DialogFragment() {
                 return null
             }
         }
-        val amountYuan = trimmed.toDoubleOrNull()
-        if (amountYuan == null || amountYuan <= 0) {
+        // 🔥 关键改动：用 MoneyUtil 走 BigDecimal，避免浮点误差
+        val amountFen = MoneyUtil.yuanStrToFen(trimmed)
+        if (amountFen == null || amountFen <= 0) {
             Toast.makeText(requireContext(), "请输入有效的金额", Toast.LENGTH_SHORT).show()
             return null
         }
-        return (amountYuan * 100).toInt()
+        return amountFen
     }
 
     private fun saveBill() {

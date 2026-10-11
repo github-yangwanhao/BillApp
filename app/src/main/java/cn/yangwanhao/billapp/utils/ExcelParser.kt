@@ -2,6 +2,7 @@ package cn.yangwanhao.billapp.utils
 
 import android.annotation.SuppressLint
 import cn.yangwanhao.billapp.common.ImportConstants
+import cn.yangwanhao.billapp.common.MoneyUtil
 import org.apache.poi.hssf.usermodel.HSSFWorkbook
 import org.apache.poi.ss.usermodel.Cell
 import org.apache.poi.ss.usermodel.CellType
@@ -114,7 +115,8 @@ object ExcelParser {
                             errors.add("第${rowNum}行金额无效：${amountCell.toString()}")
                             continue
                         }
-                        val amountFen = (amountYuan * 100).toInt()
+                        // 🔥 关键改动：用 MoneyUtil 走 BigDecimal，避免浮点误差
+                        val amountFen = MoneyUtil.yuanDoubleToFen(amountYuan)
 
                         rows.add(
                             ParsedExcelRow(

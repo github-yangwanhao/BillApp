@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import cn.yangwanhao.billapp.BillApplication
 import cn.yangwanhao.billapp.R
 import cn.yangwanhao.billapp.common.Constant
+import cn.yangwanhao.billapp.common.MoneyUtil
 import cn.yangwanhao.billapp.databinding.FragmentIncomeAddBinding
 import cn.yangwanhao.billapp.entity.Dict
 import cn.yangwanhao.billapp.entity.IncomeBill
@@ -288,12 +289,12 @@ class IncomeAddDialogFragment : DialogFragment() {
             Toast.makeText(requireContext(), "请输入金额", Toast.LENGTH_SHORT).show()
             return
         }
-        val amountYuan = amountText.toDoubleOrNull()
-        if (amountYuan == null || amountYuan <= 0) {
+        // 🔥 关键改动：用 MoneyUtil 走 BigDecimal，避免浮点误差
+        val amountFen = MoneyUtil.yuanStrToFen(amountText)
+        if (amountFen == null || amountFen <= 0) {
             Toast.makeText(requireContext(), "请输入有效金额", Toast.LENGTH_SHORT).show()
             return
         }
-        val amountFen = (amountYuan * 100).toInt()
 
         // 校验分类
         if (selectedCategory == null) {
