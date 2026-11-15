@@ -18,12 +18,15 @@ class ChannelRankAdapter(
 
     private val items = mutableListOf<ChannelSum>()
     private var maxTotal = 1
+    private var sumTotal = 1
 
     @SuppressLint("NotifyDataSetChanged")
     fun submitList(newItems: List<ChannelSum>) {
         items.clear()
         items.addAll(newItems)
         maxTotal = (newItems.maxOfOrNull { it.total } ?: 1).coerceAtLeast(1)
+        // 🔥 新增：总和，用于计算真实占比
+        sumTotal = (newItems.sumOf { it.total }).coerceAtLeast(1)
         notifyDataSetChanged()
     }
 
@@ -34,7 +37,7 @@ class ChannelRankAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        holder.bind(items[position], maxTotal, onItemClick)
+        holder.bind(items[position], maxTotal, sumTotal, onItemClick)
     }
 
     override fun getItemCount(): Int = items.size
@@ -50,6 +53,7 @@ class ChannelRankAdapter(
         fun bind(
             item: ChannelSum,
             maxTotal: Int,
+            sumTotal: Int,
             onItemClick: (ChannelSum) -> Unit
         ) {
             val iconData = CategoryIconHelper.getChannelIcon(item.channelName)
@@ -60,13 +64,16 @@ class ChannelRankAdapter(
             tvAmount.text = "¥${String.format("%,.2f", item.total / 100.0)}"
             tvAmount.setTextColor(0xFF1C1C1E.toInt())
 
-            val pct = (item.total.toFloat() / maxTotal * 100).toInt()
-            tvPercent.text = "$pct%"
+            // 🔥 进度条宽度：相对最大值（第一名满格）
+            val barPct = (item.total.toFloat() / maxTotal * 100).toInt()
+            // 🔥 文字百分比：相对总和（真实占比）
+            val textPct = (item.total.toFloat() / sumTotal * 100).toInt()
+            tvPercent.text = "$textPct%"
 
             vProgressFill.post {
                 val parentWidth = (vProgressFill.parent as? View)?.width ?: 0
                 vProgressFill.layoutParams = vProgressFill.layoutParams.apply {
-                    width = (parentWidth * pct / 100f).toInt()
+                    width = (parentWidth * barPct / 100f).toInt()
                 }
             }
             (vProgressFill.background as? GradientDrawable)?.setColor(iconData.second)

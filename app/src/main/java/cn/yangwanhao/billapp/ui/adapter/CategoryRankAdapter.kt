@@ -19,12 +19,15 @@ class CategoryRankAdapter(
 
     private val items = mutableListOf<CategorySum>()
     private var maxTotal = 1
+    private var sumTotal = 1
 
     @SuppressLint("NotifyDataSetChanged")
     fun submitList(newItems: List<CategorySum>) {
         items.clear()
         items.addAll(newItems)
         maxTotal = (newItems.maxOfOrNull { it.total } ?: 1).coerceAtLeast(1)
+        // 🔥 新增：总和，用于计算真实占比
+        sumTotal = (newItems.sumOf { it.total }).coerceAtLeast(1)
         notifyDataSetChanged()
     }
 
@@ -35,7 +38,7 @@ class CategoryRankAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        holder.bind(items[position], isIncome, maxTotal, onItemClick)
+        holder.bind(items[position], isIncome, maxTotal, sumTotal, onItemClick)
     }
 
     override fun getItemCount(): Int = items.size
@@ -52,6 +55,7 @@ class CategoryRankAdapter(
             item: CategorySum,
             isIncome: Boolean,
             maxTotal: Int,
+            sumTotal: Int,
             onItemClick: (CategorySum) -> Unit
         ) {
             // 图标（收入/支出用不同映射）
@@ -71,14 +75,16 @@ class CategoryRankAdapter(
             tvAmount.text = "¥${String.format("%,.2f", item.total / 100.0)}"
             tvAmount.setTextColor(if (isIncome) 0xFF2B8A3E.toInt() else 0xFF1C1C1E.toInt())
 
-            // 进度条（相对最大值的百分比）
-            val pct = (item.total.toFloat() / maxTotal * 100).toInt()
-            tvPercent.text = "$pct%"
+            // 🔥 进度条宽度：相对最大值（视觉排名用，第一名满格）
+            val barPct = (item.total.toFloat() / maxTotal * 100).toInt()
+            // 🔥 文字百分比：相对总和（真实占比）
+            val textPct = (item.total.toFloat() / sumTotal * 100).toInt()
+            tvPercent.text = "$textPct%"
 
             // 动态设置进度条宽度（post 保证测量后再设置）
             vProgressFill.post {
                 val parentWidth = (vProgressFill.parent as? View)?.width ?: 0
-                val targetWidth = (parentWidth * pct / 100f).toInt()
+                val targetWidth = (parentWidth * barPct / 100f).toInt()
                 val lp = vProgressFill.layoutParams
                 lp.width = targetWidth
                 vProgressFill.layoutParams = lp
