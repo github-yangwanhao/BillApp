@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -357,7 +356,7 @@ class StatsFragment : Fragment() {
         val (start, end) = viewModel.getCurrentRange()
         val periodText = viewModel.getCurrentPeriodText()
 
-        val sheet = CategoryDrillSheetFragment.newInstance(
+        val sheet = RankDrillSheetFragment.newInstance(
             categoryId = item.categoryId,
             categoryName = item.categoryName,
             isIncome = state.categoryTab == StatsCategoryTab.INCOME,
@@ -369,11 +368,17 @@ class StatsFragment : Fragment() {
     }
 
     private fun onChannelClicked(item: ChannelSum) {
-        Toast.makeText(
-            requireContext(),
-            "点击了支付方式：${item.channelName}",
-            Toast.LENGTH_SHORT
-        ).show()
+        val (start, end) = viewModel.getCurrentRange()
+        val periodText = viewModel.getCurrentPeriodText()
+
+        val sheet = RankDrillSheetFragment.newInstanceForChannel(
+            channelId = item.channelId,
+            channelName = item.channelName,
+            periodText = periodText,
+            start = start,
+            end = end
+        )
+        sheet.show(childFragmentManager, "ChannelDrill")
     }
 
     override fun onDestroyView() {

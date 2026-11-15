@@ -34,4 +34,19 @@ class DrillSheetViewModel(application: Application) : AndroidViewModel(applicati
             }
         }
     }
+
+    /**
+     * 🔥 加载渠道下钻明细（仅支出）
+     */
+    fun loadChannelDrillList(channelId: Int, start: Int, end: Int) {
+        viewModelScope.launch {
+            try {
+                val list = statsRepository.getChannelDrillList(channelId, start, end)
+                _items.postValue(list)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _items.postValue(emptyList())
+            }
+        }
+    }
 }

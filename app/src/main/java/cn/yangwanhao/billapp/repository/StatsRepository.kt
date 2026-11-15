@@ -195,6 +195,24 @@ class StatsRepository(
     }
 
     /**
+     * 🔥 查某支付渠道在区间内的所有明细（仅支出）
+     */
+    suspend fun getChannelDrillList(
+        channelId: Int,
+        start: Int,
+        end: Int
+    ): List<DrillItem> = withContext(Dispatchers.IO) {
+        consumeBillDao.drillByChannel(channelId, start, end).map {
+            DrillItem(
+                id = it.id,
+                date = it.date,
+                remark = it.remark,
+                amount = it.amount
+            )
+        }
+    }
+
+    /**
      * 🔥 获取全表的 BILL_MONTH 边界（收入+支出合并）
      * @return Pair(minMonth, maxMonth)，均可能为 null（无数据时）
      */

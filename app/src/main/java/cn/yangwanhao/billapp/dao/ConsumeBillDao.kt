@@ -150,4 +150,13 @@ interface ConsumeBillDao {
         GROUP BY BILL_MONTH
     """)
     suspend fun getAllMonthTotals(): List<MonthTotal>
+
+    /** 🔥 下钻：某个支付渠道在区间内的所有明细（收入无渠道概念，只有支出用） */
+    @Query("""
+        SELECT ID AS id, PAY_DATE AS date, REMARK AS remark, AMOUNT AS amount
+        FROM consume_bill
+        WHERE BILL_MONTH BETWEEN :start AND :end AND PAY_CHANNEL_ID = :channelId
+        ORDER BY PAY_DATE DESC, CREATE_TIME DESC
+    """)
+    suspend fun drillByChannel(channelId: Int, start: Int, end: Int): List<DrillItemRaw>
 }
