@@ -2,6 +2,7 @@ package cn.yangwanhao.billapp.repository
 
 import cn.yangwanhao.billapp.dao.ConsumeBillDao
 import cn.yangwanhao.billapp.dto.MonthSummary
+import cn.yangwanhao.billapp.dto.MonthTotal
 import cn.yangwanhao.billapp.entity.ConsumeBill
 
 class ConsumeBillRepository(
@@ -72,4 +73,7 @@ class ConsumeBillRepository(
 
     suspend fun getDistinctBillMonths(): List<Int> =
         consumeBillDao.getDistinctBillMonths()
+
+    suspend fun getAllMonthTotals(): List<MonthTotal> =
+        consumeBillDao.getAllMonthTotals()
 }

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import cn.yangwanhao.billapp.dto.MonthSummary
+import cn.yangwanhao.billapp.dto.MonthTotal
 import cn.yangwanhao.billapp.entity.ConsumeBill
 
 @Dao
@@ -138,4 +139,15 @@ interface ConsumeBillDao {
     /** 🔥 导出：所有有数据的月份，降序 */
     @Query("SELECT DISTINCT BILL_MONTH FROM consume_bill ORDER BY BILL_MONTH DESC")
     suspend fun getDistinctBillMonths(): List<Int>
+
+    /**
+     * 🔥 全量月度汇总（用于首页月卡片合计）
+     * 一次性查出所有月的 SUM，不分页，跟列表分页彻底解耦
+     */
+    @Query("""
+        SELECT BILL_MONTH AS month, COALESCE(SUM(AMOUNT), 0) AS totalAmount
+        FROM consume_bill
+        GROUP BY BILL_MONTH
+    """)
+    suspend fun getAllMonthTotals(): List<MonthTotal>
 }

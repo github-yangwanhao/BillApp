@@ -32,16 +32,20 @@ class ConsumeBillViewModel(application: Application) : AndroidViewModel(applicat
     // ========== 原始数据 ==========
     private val _rawBills = mutableListOf<ConsumeBill>()
 
+    // ========== 🔥 新增：全量月份汇总 map（month -> 月合计金额） ==========
+    // 来自 SQL 的 SUM 结果，不受分页截断影响
+    private var monthTotalsMap: Map<Int, Int> = emptyMap()
+
     // ========== 转换后的 Adapter 数据 ==========
     private val _adapterItems = MutableLiveData<List<Any>?>(null)
     val adapterItems: LiveData<List<Any>?> = _adapterItems
 
     private val _hasMore = MutableLiveData(true)
     val hasMore: LiveData<Boolean> = _hasMore
-    // 在 ConsumeBillViewModel 中添加
 
     private val _monthSummary = MutableLiveData<MonthSummary?>(null)
     val monthSummary: LiveData<MonthSummary?> = _monthSummary
+
     // 🔥 分页加载锁：防止并发请求导致数据重复
     private var isLoadingNextPage = false
 
@@ -59,13 +63,30 @@ class ConsumeBillViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /**
+     * 🔥 关键改动：
+     * 先异步拉取全量月度汇总，再加载第一页明细
+     * 这样 header 的合计永远来自 SQL，不受分页影响
+     */
     fun loadFirstPage() {
         currentPage = 0
         isAllLoaded = false
         isLoadingNextPage = false
         _rawBills.clear()
         _adapterItems.value = null
-        loadNextPage()
+
+        viewModelScope.launch {
+            // ① 先拉全量月汇总
+            try {
+                val totals = consumeBillRepository.getAllMonthTotals()
+                monthTotalsMap = totals.associate { it.month to it.totalAmount }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                monthTotalsMap = emptyMap()
+            }
+            // ② 再加载第一页明细（此时 map 已就绪）
+            loadNextPage()
+        }
     }
 
     fun loadNextPage() {
@@ -106,7 +127,7 @@ class ConsumeBillViewModel(application: Application) : AndroidViewModel(applicat
 
     /**
      * 将 ConsumeBill 列表转换为 DateHeader + BillItem 混合列表
-     * 🔥 核心改动：按 billMonth 分组（权责发生制）
+     * 🔥 关键改动：月合计从 monthTotalsMap 取，不再用前端 monthTotal 累加
      */
     private suspend fun convertToAdapterItems(
         bills: List<ConsumeBill>
@@ -121,7 +142,6 @@ class ConsumeBillViewModel(application: Application) : AndroidViewModel(applicat
         )
 
         var lastMonth = 0
-        var monthTotal = 0
         var monthBills = mutableListOf<BillListAdapter.BillItem>()
 
         for (bill in sortedBills) {
@@ -137,26 +157,27 @@ class ConsumeBillViewModel(application: Application) : AndroidViewModel(applicat
                 remark = bill.remark,
                 payDate = bill.payDate,
                 billMonth = bill.billMonth,
-                isFirstInDay = false  // 稍后标记
+                isFirstInDay = false
             )
 
             if (bill.billMonth != lastMonth && lastMonth != 0) {
-                // 🔥 标记当月每天第一条
                 markFirstInDay(monthBills)
-                items.add(BillListAdapter.MonthHeader(lastMonth, monthTotal))
+                // 🔥 用 SQL 全量合计（如果 map 里没有，才 fallback，理论上不会）
+                val realTotal = monthTotalsMap[lastMonth] ?: 0
+                items.add(BillListAdapter.MonthHeader(lastMonth, realTotal))
                 items.addAll(monthBills)
                 monthBills = mutableListOf()
-                monthTotal = 0
             }
 
             lastMonth = bill.billMonth
-            monthTotal += bill.amount
             monthBills.add(billItem)
         }
 
         if (lastMonth != 0) {
             markFirstInDay(monthBills)
-            items.add(BillListAdapter.MonthHeader(lastMonth, monthTotal))
+            // 🔥 同上：最后一个月的 header 也用 SQL 全量合计
+            val realTotal = monthTotalsMap[lastMonth] ?: 0
+            items.add(BillListAdapter.MonthHeader(lastMonth, realTotal))
             items.addAll(monthBills)
         }
 
