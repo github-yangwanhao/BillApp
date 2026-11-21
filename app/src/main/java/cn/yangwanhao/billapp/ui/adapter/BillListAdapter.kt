@@ -10,6 +10,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import cn.yangwanhao.billapp.R
+import cn.yangwanhao.billapp.utils.AvatarHelper
 import cn.yangwanhao.billapp.utils.CategoryIconHelper
 
 class BillListAdapter(
@@ -129,7 +130,9 @@ class BillListAdapter(
 
     // ========== BillItem ViewHolder ==========
     class BillItemViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        private val txIconContainer: View = itemView.findViewById(R.id.txIconContainer)
         private val txIcon: ImageView = itemView.findViewById(R.id.txIcon)
+        private val tvIconChar: TextView = itemView.findViewById(R.id.tvIconChar)
         private val tvCategory: TextView = itemView.findViewById(R.id.tvCategory)
         private val tvChannel: TextView = itemView.findViewById(R.id.tvChannel)
         private val tvDate: TextView = itemView.findViewById(R.id.tvDate)
@@ -143,11 +146,20 @@ class BillListAdapter(
             onItemClick: (BillItem) -> Unit,
             onItemLongClick: (BillItem) -> Unit
         ) {
-            // 分类图标
-            val iconData = CategoryIconHelper.getBillListIcon(bill.categoryName)
-            txIcon.setImageResource(iconData.first)
-            val bg = txIcon.background as? GradientDrawable
-            bg?.setColor(iconData.second)
+            // 🔥 分类头像：有内置图标 → 显示图标；无内置 → 显示首字 + 稳定色
+            val hasBuiltin = CategoryIconHelper.hasBuiltinBillListIcon(bill.categoryName)
+            if (hasBuiltin) {
+                val iconData = CategoryIconHelper.getBillListIcon(bill.categoryName)
+                txIcon.setImageResource(iconData.first)
+                txIcon.visibility = View.VISIBLE
+                tvIconChar.visibility = View.GONE
+                setContainerColor(iconData.second)
+            } else {
+                txIcon.visibility = View.GONE
+                tvIconChar.visibility = View.VISIBLE
+                tvIconChar.text = AvatarHelper.firstCharOf(bill.categoryName)
+                setContainerColor(AvatarHelper.colorFor(bill.categoryName))
+            }
 
             // 分类名
             tvCategory.text = bill.categoryName
@@ -197,33 +209,20 @@ class BillListAdapter(
             }
         }
 
-        /**
-         * 设置卡片样式（控制圆角和分割线）
-         * @param isFirstInMonth 是否是当月的第一条账单
-         * @param isLastInMonth 是否是当月的最后一条账单
-         */
-        fun setCardStyle(isFirstInMonth: Boolean, isLastInMonth: Boolean) {
-            // 🔥 控制分割线：不是最后一条才显示
-            divider.visibility = if (isLastInMonth) View.GONE else View.VISIBLE
+        /** 🆕 给容器换背景色（mutate 避免多行共享 drawable 串色） */
+        private fun setContainerColor(color: Int) {
+            val bg = (txIconContainer.background?.mutate() as? GradientDrawable) ?: return
+            bg.setColor(color)
+            txIconContainer.background = bg
+        }
 
-            // 🔥 控制卡片背景圆角
+        fun setCardStyle(isFirstInMonth: Boolean, isLastInMonth: Boolean) {
+            divider.visibility = if (isLastInMonth) View.GONE else View.VISIBLE
             val bgRes = when {
-                isFirstInMonth && isLastInMonth -> {
-                    // 只有一条账单：全圆角
-                    R.drawable.pub_bill_card_single
-                }
-                isFirstInMonth -> {
-                    // 第一条：顶部圆角，底部无
-                    R.drawable.pub_bill_card_top
-                }
-                isLastInMonth -> {
-                    // 最后一条：底部圆角，顶部无
-                    R.drawable.pub_bill_card_bottom
-                }
-                else -> {
-                    // 中间：无圆角
-                    R.drawable.pub_bill_card_middle
-                }
+                isFirstInMonth && isLastInMonth -> R.drawable.pub_bill_card_single
+                isFirstInMonth -> R.drawable.pub_bill_card_top
+                isLastInMonth -> R.drawable.pub_bill_card_bottom
+                else -> R.drawable.pub_bill_card_middle
             }
             itemView.setBackgroundResource(bgRes)
         }

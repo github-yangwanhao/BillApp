@@ -15,15 +15,31 @@
         android:paddingTop="14dp"
         android:paddingBottom="14dp">
 
-        <!-- 分类图标（48dp，与支出同款） -->
-        <ImageView
-            android:id="@+id/ivIncomeIcon"
+        <!-- 分类头像：图标层 + 首字层 -->
+        <FrameLayout
+            android:id="@+id/ivIncomeIconContainer"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:padding="10dp"
-            android:scaleType="center"
-            android:background="@drawable/pub_icon_bg"
-            android:layout_marginEnd="16dp" />
+            android:layout_marginEnd="16dp"
+            android:background="@drawable/pub_icon_bg">
+
+            <ImageView
+                android:id="@+id/ivIncomeIcon"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="10dp"
+                android:scaleType="center" />
+
+            <TextView
+                android:id="@+id/tvIncomeIconChar"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <!-- 中间内容区 -->
         <LinearLayout

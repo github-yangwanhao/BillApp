@@ -76,4 +76,14 @@ class ConsumeBillRepository(
 
     suspend fun getAllMonthTotals(): List<MonthTotal> =
         consumeBillDao.getAllMonthTotals()
+
+    // ==================== 🆕 字典引用计数（删除校验用） ====================
+
+    /** 某分类下有多少条支出账单 */
+    suspend fun countByCategoryId(categoryId: Int): Int =
+        consumeBillDao.countByCategoryId(categoryId)
+
+    /** 某支付渠道下有多少条支出账单 */
+    suspend fun countByChannelId(channelId: Int): Int =
+        consumeBillDao.countByChannelId(channelId)
 }

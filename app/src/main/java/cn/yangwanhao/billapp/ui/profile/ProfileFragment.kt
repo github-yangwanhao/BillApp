@@ -46,5 +46,11 @@ class ProfileFragment : Fragment() {
         btnExport?.setOnClickListener {
             findNavController().navigate(R.id.exportFragment)
         }
+
+        // 🆕 字典管理入口
+        val btnDictManage: View? = view.findViewById(R.id.btn_dict_manage)
+        btnDictManage?.setOnClickListener {
+            findNavController().navigate(R.id.dictManageFragment)
+        }
     }
 }

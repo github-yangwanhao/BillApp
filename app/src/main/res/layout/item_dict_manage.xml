@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="8dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp"
+    android:background="@drawable/card_light_gray"
+    android:layout_marginStart="12dp"
+    android:layout_marginEnd="12dp"
+    android:layout_marginBottom="6dp">
+
+    <!-- 🆕 头像容器：图标层 + 首字层，根据有无内置图标切换 -->
+    <FrameLayout
+        android:id="@+id/avatarContainer"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/pub_icon_bg">
+
+        <ImageView
+            android:id="@+id/ivAvatarIcon"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="8dp"
+            android:scaleType="center" />
+
+        <TextView
+            android:id="@+id/tvAvatarChar"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- 名称 + 状态 -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tvName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="15sp"
+            android:textColor="#1C1C1E"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- 🆕 拖拽手柄（视觉提示，实际拖拽是长按整项） -->
+    <TextView
+        android:id="@+id/tvDragHandle"
+        android:layout_width="32dp"
+        android:layout_height="40dp"
+        android:text="≡"
+        android:gravity="center"
+        android:textSize="18sp"
+        android:textColor="#ADB5BD" />
+
+    <!-- 菜单按钮 -->
+    <TextView
+        android:id="@+id/tvMenu"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:text="⋮"
+        android:gravity="center"
+        android:textSize="20sp"
+        android:textColor="#868E96"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:focusable="true" />
+</LinearLayout>

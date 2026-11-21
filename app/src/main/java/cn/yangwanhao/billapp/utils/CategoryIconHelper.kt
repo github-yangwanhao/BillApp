@@ -4,11 +4,9 @@ import cn.yangwanhao.billapp.R
 
 object CategoryIconHelper {
 
-    /**
-     * 根据分类名称返回图标资源 ID 和背景色
-     * @return Pair(图标资源ID, 颜色值)
-     */
-    fun getBillListIcon(categoryName: String): Pair<Int, Int> {
+    // ============ 内部匹配器（null 表示无内置图标） ============
+
+    private fun matchBillListIcon(categoryName: String): Pair<Int, Int>? {
         return when {
             categoryName.contains("餐饮") || categoryName.contains("美食") ->
                 Pair(R.drawable.ic_bill_list_category_food, 0xFFFF922B.toInt())
@@ -34,16 +32,11 @@ object CategoryIconHelper {
                 Pair(R.drawable.ic_bill_list_category_gift, 0xFFFF922B.toInt())
             categoryName.contains("酒店") || categoryName.contains("旅行") ->
                 Pair(R.drawable.ic_bill_list_category_travel, 0xFF20C997.toInt())
-            else ->
-                Pair(R.drawable.ic_bill_list_category_other, 0xFF868E96.toInt())  // 其他/自定义
+            else -> null
         }
     }
 
-    /**
-     * 获取收入分类的图标和颜色
-     * @return Pair(图标资源ID, 颜色值)
-     */
-    fun getIncomeIcon(categoryName: String): Pair<Int, Int> {
+    private fun matchIncomeIcon(categoryName: String): Pair<Int, Int>? {
         return when {
             categoryName.contains("工资") || categoryName.contains("薪资") ->
                 Pair(R.drawable.ic_income_salary, 0xFF2B8A3E.toInt())
@@ -59,15 +52,11 @@ object CategoryIconHelper {
                 Pair(R.drawable.ic_income_finance, 0xFF4DABF7.toInt())
             categoryName.contains("兼职") || categoryName.contains("副业") ->
                 Pair(R.drawable.ic_income_parttime, 0xFF20C997.toInt())
-            else ->
-                Pair(R.drawable.ic_income_other, 0xFF868E96.toInt())
+            else -> null
         }
     }
 
-    /**
-     * 支付方式图标（含颜色）
-     */
-    fun getChannelIcon(channelName: String): Pair<Int, Int> {
+    private fun matchChannelIcon(channelName: String): Pair<Int, Int>? {
         return when {
             channelName.contains("支付宝") ->
                 Pair(R.drawable.ic_channel_alipay, 0xFF1677FF.toInt())
@@ -79,8 +68,35 @@ object CategoryIconHelper {
                 Pair(R.drawable.ic_channel_bank, 0xFF4DABF7.toInt())
             channelName.contains("现金") ->
                 Pair(R.drawable.ic_channel_cash, 0xFF51CF66.toInt())
-            else ->
-                Pair(R.drawable.ic_channel_other, 0xFF868E96.toInt())
+            else -> null
         }
     }
+
+    // ============ 🆕 对外：是否内置图标 ============
+
+    /** 支出分类是否有内置图标（false 时应显示首字色块） */
+    fun hasBuiltinBillListIcon(categoryName: String): Boolean =
+        matchBillListIcon(categoryName) != null
+
+    /** 收入分类是否有内置图标 */
+    fun hasBuiltinIncomeIcon(categoryName: String): Boolean =
+        matchIncomeIcon(categoryName) != null
+
+    /** 支付方式是否有内置图标 */
+    fun hasBuiltinChannelIcon(channelName: String): Boolean =
+        matchChannelIcon(channelName) != null
+
+    // ============ 对外：取图标（原签名保留，向后兼容） ============
+
+    fun getBillListIcon(categoryName: String): Pair<Int, Int> =
+        matchBillListIcon(categoryName)
+            ?: Pair(R.drawable.ic_bill_list_category_other, 0xFF868E96.toInt())
+
+    fun getIncomeIcon(categoryName: String): Pair<Int, Int> =
+        matchIncomeIcon(categoryName)
+            ?: Pair(R.drawable.ic_income_other, 0xFF868E96.toInt())
+
+    fun getChannelIcon(channelName: String): Pair<Int, Int> =
+        matchChannelIcon(channelName)
+            ?: Pair(R.drawable.ic_channel_other, 0xFF868E96.toInt())
 }

@@ -38,4 +38,10 @@ class IncomeBillRepository(
 
     suspend fun getAllForExport(): List<IncomeBill> =
         incomeBillDao.getAllForExport()
+
+    // ==================== 🆕 字典引用计数（删除校验用） ====================
+
+    /** 某分类下有多少条收入账单 */
+    suspend fun countByCategoryId(categoryId: Int): Int =
+        incomeBillDao.countByCategoryId(categoryId)
 }

@@ -159,4 +159,14 @@ interface ConsumeBillDao {
         ORDER BY PAY_DATE DESC, CREATE_TIME DESC
     """)
     suspend fun drillByChannel(channelId: Int, start: Int, end: Int): List<DrillItemRaw>
+
+    // ==================== 🆕 字典引用计数（删除校验用） ====================
+
+    /** 某分类下有多少条支出账单 */
+    @Query("SELECT COUNT(*) FROM consume_bill WHERE CATEGORY_ID = :categoryId")
+    suspend fun countByCategoryId(categoryId: Int): Int
+
+    /** 某支付渠道下有多少条支出账单 */
+    @Query("SELECT COUNT(*) FROM consume_bill WHERE PAY_CHANNEL_ID = :channelId")
+    suspend fun countByChannelId(channelId: Int): Int
 }

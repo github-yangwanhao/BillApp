@@ -60,4 +60,10 @@
         android:label="数据导出"
         tools:layout="@layout/fragment_export" />
 
+    <fragment
+        android:id="@+id/dictManageFragment"
+        android:name="cn.yangwanhao.billapp.ui.profile.dict.DictManageFragment"
+        android:label="字典管理"
+        tools:layout="@layout/fragment_dict_manage" />
+
 </navigation>

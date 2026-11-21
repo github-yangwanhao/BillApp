@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import cn.yangwanhao.billapp.R
+import cn.yangwanhao.billapp.utils.AvatarHelper
 import cn.yangwanhao.billapp.utils.CategoryIconHelper
 import java.util.Date
 
@@ -129,7 +130,9 @@ class IncomeListAdapter(
     // ========== IncomeItem ViewHolder ==========
 
     class IncomeItemViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        private val ivIconContainer: View = itemView.findViewById(R.id.ivIncomeIconContainer)
         private val ivIcon: ImageView = itemView.findViewById(R.id.ivIncomeIcon)
+        private val tvIconChar: TextView = itemView.findViewById(R.id.tvIncomeIconChar)
         private val tvCategory: TextView = itemView.findViewById(R.id.tvIncomeCategory)
         private val tvAmount: TextView = itemView.findViewById(R.id.tvIncomeAmount)
         private val tvRemark: TextView = itemView.findViewById(R.id.tvIncomeRemark)
@@ -143,11 +146,20 @@ class IncomeListAdapter(
             onItemClick: (IncomeListItem.IncomeItem) -> Unit,
             onItemLongClick: (IncomeListItem.IncomeItem) -> Unit
         ) {
-            // 分类图标
-            val iconData = CategoryIconHelper.getIncomeIcon(item.categoryName)
-            ivIcon.setImageResource(iconData.first)
-            val bg = ivIcon.background as? GradientDrawable
-            bg?.setColor(iconData.second)
+            // 🔥 分类头像：有内置 → 图标；无内置 → 首字 + 稳定色
+            val hasBuiltin = CategoryIconHelper.hasBuiltinIncomeIcon(item.categoryName)
+            if (hasBuiltin) {
+                val iconData = CategoryIconHelper.getIncomeIcon(item.categoryName)
+                ivIcon.setImageResource(iconData.first)
+                ivIcon.visibility = View.VISIBLE
+                tvIconChar.visibility = View.GONE
+                setContainerColor(iconData.second)
+            } else {
+                ivIcon.visibility = View.GONE
+                tvIconChar.visibility = View.VISIBLE
+                tvIconChar.text = AvatarHelper.firstCharOf(item.categoryName)
+                setContainerColor(AvatarHelper.colorFor(item.categoryName))
+            }
 
             // 分类名称
             tvCategory.text = item.categoryName
@@ -157,7 +169,7 @@ class IncomeListAdapter(
             tvAmount.text = "+¥${String.format("%.2f", yuan)}"
             tvAmount.setTextColor(ContextCompat.getColor(itemView.context, R.color.income_green))
 
-            // 入账日期（月-日，与支出同格式）
+            // 入账日期
             val month = (item.postDate % 10000) / 100
             val day = item.postDate % 100
             tvDate.text = String.format("%02d-%02d", month, day)
@@ -170,7 +182,7 @@ class IncomeListAdapter(
                 tvRemark.text = item.remark
             }
 
-            // 所属月份标签（跨月时显示；位置对应支出的支付方式药丸）
+            // 所属月份标签
             val postMonth = item.postDate / 100
             if (item.billMonth == postMonth) {
                 tvBelongMonth.visibility = View.GONE
@@ -189,14 +201,15 @@ class IncomeListAdapter(
             }
         }
 
-        /**
-         * 设置卡片样式（控制圆角和分割线）
-         */
-        fun setCardStyle(isFirstInMonth: Boolean, isLastInMonth: Boolean) {
-            // 控制分割线：不是最后一条才显示
-            divider.visibility = if (isLastInMonth) View.GONE else View.VISIBLE
+        /** 🆕 给容器换背景色（mutate 防串色） */
+        private fun setContainerColor(color: Int) {
+            val bg = (ivIconContainer.background?.mutate() as? GradientDrawable) ?: return
+            bg.setColor(color)
+            ivIconContainer.background = bg
+        }
 
-            // 控制卡片背景圆角
+        fun setCardStyle(isFirstInMonth: Boolean, isLastInMonth: Boolean) {
+            divider.visibility = if (isLastInMonth) View.GONE else View.VISIBLE
             val bgRes = when {
                 isFirstInMonth && isLastInMonth -> R.drawable.pub_bill_card_single
                 isFirstInMonth -> R.drawable.pub_bill_card_top

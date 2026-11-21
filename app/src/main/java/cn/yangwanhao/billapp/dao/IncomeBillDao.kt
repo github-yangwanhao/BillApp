@@ -113,4 +113,10 @@ interface IncomeBillDao {
     /** 🔥 导出：全部收入（按年月升序、日期升序） */
     @Query("SELECT * FROM income_bill ORDER BY BILL_MONTH ASC, POST_DATE ASC, CREATE_TIME ASC")
     suspend fun getAllForExport(): List<IncomeBill>
+
+    // ==================== 🆕 字典引用计数（删除校验用） ====================
+
+    /** 某分类下有多少条收入账单 */
+    @Query("SELECT COUNT(*) FROM income_bill WHERE CATEGORY_ID = :categoryId")
+    suspend fun countByCategoryId(categoryId: Int): Int
 }
