@@ -169,4 +169,31 @@ interface ConsumeBillDao {
     /** 某支付渠道下有多少条支出账单 */
     @Query("SELECT COUNT(*) FROM consume_bill WHERE PAY_CHANNEL_ID = :channelId")
     suspend fun countByChannelId(channelId: Int): Int
+
+    /**
+     * 🆕 搜索支出账单
+     * @param start 起始月份（yyyyMM）
+     * @param end 结束月份（yyyyMM）
+     * @param keyword 关键词（匹配备注或分类名）
+     */
+    @Query("""
+        SELECT * FROM consume_bill 
+        WHERE (:startDate IS NULL OR PAY_DATE >= :startDate)
+          AND (:endDate IS NULL OR PAY_DATE <= :endDate)
+          AND (:minAmount IS NULL OR AMOUNT >= :minAmount)
+          AND (:maxAmount IS NULL OR AMOUNT <= :maxAmount)
+          AND (:categoryId IS NULL OR CATEGORY_ID = :categoryId)
+          AND (:channelId IS NULL OR PAY_CHANNEL_ID = :channelId)
+          AND (
+              :keyword = '' OR 
+              REMARK LIKE '%' || :keyword || '%' OR 
+              CATEGORY_ID IN (SELECT ID FROM dict WHERE DICT_VALUE LIKE '%' || :keyword || '%')
+          )
+        ORDER BY BILL_MONTH DESC, PAY_DATE DESC, CREATE_TIME DESC
+        LIMIT :limit OFFSET :offset
+    """)
+    suspend fun searchBills(
+        startDate: Int?, endDate: Int?, minAmount: Int?, maxAmount: Int?,
+        categoryId: Int?, channelId: Int?, keyword: String, limit: Int, offset: Int
+    ): List<ConsumeBill>
 }

@@ -17,13 +17,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
+            android:gravity="center_vertical"
             android:paddingStart="20dp"
             android:paddingEnd="20dp"
             android:paddingTop="12dp"
             android:paddingBottom="8dp">
 
+            <!-- 将原本 match_parent 改成 0dp + weight=1 -->
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="60dp"
                 android:orientation="horizontal"
                 android:background="@drawable/pub_segmented_bg"
@@ -54,9 +57,20 @@
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     app:cornerRadius="10dp" />
-
             </LinearLayout>
 
+            <!-- 🆕 搜索入口图标 -->
+            <ImageView
+                android:id="@+id/btnSearch"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:padding="12dp"
+                android:src="@android:drawable/ic_menu_search"
+                app:tint="#1C1C1E"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true" />
         </LinearLayout>
 
         <!-- ===== 统计卡片 ===== -->

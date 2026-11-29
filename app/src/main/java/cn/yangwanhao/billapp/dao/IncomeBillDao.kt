@@ -119,4 +119,27 @@ interface IncomeBillDao {
     /** 某分类下有多少条收入账单 */
     @Query("SELECT COUNT(*) FROM income_bill WHERE CATEGORY_ID = :categoryId")
     suspend fun countByCategoryId(categoryId: Int): Int
+
+    /**
+     * 🆕 搜索收入账单
+     */
+    @Query("""
+        SELECT * FROM income_bill 
+        WHERE (:startDate IS NULL OR POST_DATE >= :startDate)
+          AND (:endDate IS NULL OR POST_DATE <= :endDate)
+          AND (:minAmount IS NULL OR AMOUNT >= :minAmount)
+          AND (:maxAmount IS NULL OR AMOUNT <= :maxAmount)
+          AND (:categoryId IS NULL OR CATEGORY_ID = :categoryId)
+          AND (
+              :keyword = '' OR 
+              REMARK LIKE '%' || :keyword || '%' OR 
+              CATEGORY_ID IN (SELECT ID FROM dict WHERE DICT_VALUE LIKE '%' || :keyword || '%')
+          )
+        ORDER BY BILL_MONTH DESC, POST_DATE DESC, CREATE_TIME DESC
+        LIMIT :limit OFFSET :offset
+    """)
+    suspend fun searchBills(
+        startDate: Int?, endDate: Int?, minAmount: Int?, maxAmount: Int?,
+        categoryId: Int?, keyword: String, limit: Int, offset: Int
+    ): List<IncomeBill>
 }

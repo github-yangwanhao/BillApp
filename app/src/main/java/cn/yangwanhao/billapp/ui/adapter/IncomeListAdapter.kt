@@ -28,6 +28,13 @@ class IncomeListAdapter(
 
     private val items = mutableListOf<IncomeListItem>()
 
+    // 🔥 搜索关键词
+    var searchKeyword: String = ""
+        set(value) {
+            field = value
+            notifyDataSetChanged()
+        }
+
     @SuppressLint("NotifyDataSetChanged")
     fun submitList(newItems: List<IncomeListItem>) {
         items.clear()
@@ -69,9 +76,9 @@ class IncomeListAdapter(
             }
             is IncomeListItem.IncomeItem -> {
                 val itemHolder = holder as IncomeItemViewHolder
-                itemHolder.bind(item, onItemClick, onItemLongClick)
+                // 🔥 传入 searchKeyword
+                itemHolder.bind(item, searchKeyword, onItemClick, onItemLongClick)
 
-                // 🔥 控制卡片圆角（与支出一致）
                 val isFirstInMonth = position == 0 ||
                         items[position - 1] is IncomeListItem.MonthHeader
                 val isLastInMonth = position == items.size - 1 ||
@@ -143,10 +150,11 @@ class IncomeListAdapter(
         @SuppressLint("DefaultLocale")
         fun bind(
             item: IncomeListItem.IncomeItem,
+            keyword: String, // 🔥 接收关键词
             onItemClick: (IncomeListItem.IncomeItem) -> Unit,
             onItemLongClick: (IncomeListItem.IncomeItem) -> Unit
         ) {
-            // 🔥 分类头像：有内置 → 图标；无内置 → 首字 + 稳定色
+            // 头像
             val hasBuiltin = CategoryIconHelper.hasBuiltinIncomeIcon(item.categoryName)
             if (hasBuiltin) {
                 val iconData = CategoryIconHelper.getIncomeIcon(item.categoryName)
@@ -161,10 +169,10 @@ class IncomeListAdapter(
                 setContainerColor(AvatarHelper.colorFor(item.categoryName))
             }
 
-            // 分类名称
-            tvCategory.text = item.categoryName
+            // 🔥 分类名称高亮
+            tvCategory.text = highlightKeyword(item.categoryName, keyword)
 
-            // 金额（绿色，带+号）
+            // 金额
             val yuan = item.amount / 100.0
             tvAmount.text = "+¥${String.format("%.2f", yuan)}"
             tvAmount.setTextColor(ContextCompat.getColor(itemView.context, R.color.income_green))
@@ -174,12 +182,12 @@ class IncomeListAdapter(
             val day = item.postDate % 100
             tvDate.text = String.format("%02d-%02d", month, day)
 
-            // 备注
+            // 🔥 备注高亮
             if (item.remark.isEmpty()) {
                 tvRemark.visibility = View.GONE
             } else {
                 tvRemark.visibility = View.VISIBLE
-                tvRemark.text = item.remark
+                tvRemark.text = highlightKeyword(item.remark, keyword)
             }
 
             // 所属月份标签
@@ -201,7 +209,25 @@ class IncomeListAdapter(
             }
         }
 
-        /** 🆕 给容器换背景色（mutate 防串色） */
+        /** 🔥 关键词高亮（橙色） */
+        private fun highlightKeyword(text: String, keyword: String): CharSequence {
+            if (keyword.isEmpty()) return text
+            val spannable = android.text.SpannableString(text)
+            var startIndex = text.indexOf(keyword, ignoreCase = true)
+            while (startIndex >= 0) {
+                val endIndex = startIndex + keyword.length
+                spannable.setSpan(
+                    android.text.style.ForegroundColorSpan(0xFFFF922B.toInt()), // 橙色
+                    startIndex,
+                    endIndex,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                startIndex = text.indexOf(keyword, startIndex + 1, ignoreCase = true)
+            }
+            return spannable
+        }
+
+        /** 给容器换背景色 */
         private fun setContainerColor(color: Int) {
             val bg = (ivIconContainer.background?.mutate() as? GradientDrawable) ?: return
             bg.setColor(color)

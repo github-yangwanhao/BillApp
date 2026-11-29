@@ -79,7 +79,7 @@ class MainActivity : AppCompatActivity() {
 
             when (destination.id) {
                 R.id.importMainFragment, R.id.importExpenseFragment, R.id.importIncomeFragment,
-                R.id.exportFragment, R.id.dictManageFragment -> {
+                R.id.exportFragment, R.id.dictManageFragment, R.id.searchFragment -> {
                     binding.bottomNavView.visibility = View.GONE
                 }
                 else -> {

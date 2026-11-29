@@ -16,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
+import androidx.navigation.fragment.findNavController
+import cn.yangwanhao.billapp.R
 
 class HomeFragment : Fragment() {
 
@@ -48,6 +50,10 @@ class HomeFragment : Fragment() {
         setupObservers()
         updateFabStyle(0)   // 默认显示支出卡片
         loadStats()          // 加载支出统计
+        // 🆕 搜索入口点击事件
+        binding.btnSearch.setOnClickListener {
+            findNavController().navigate(R.id.searchFragment)
+        }
     }
 
     // ============================================================

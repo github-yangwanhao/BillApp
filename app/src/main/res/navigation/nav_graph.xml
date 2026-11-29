@@ -66,4 +66,10 @@
         android:label="字典管理"
         tools:layout="@layout/fragment_dict_manage" />
 
+    <fragment
+        android:id="@+id/searchFragment"
+        android:name="cn.yangwanhao.billapp.ui.search.SearchFragment"
+        android:label="账单搜索"
+        tools:layout="@layout/fragment_search" />
+
 </navigation>

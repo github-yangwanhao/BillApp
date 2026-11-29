@@ -86,4 +86,10 @@ class ConsumeBillRepository(
     /** 某支付渠道下有多少条支出账单 */
     suspend fun countByChannelId(channelId: Int): Int =
         consumeBillDao.countByChannelId(channelId)
+
+    /** 🆕 搜索支出 */
+    suspend fun searchBills(startDate: Int?, endDate: Int?, minAmount: Int?, maxAmount: Int?,
+                            categoryId: Int?, channelId: Int?, keyword: String, limit: Int, offset: Int): List<ConsumeBill> {
+        return consumeBillDao.searchBills(startDate, endDate, minAmount, maxAmount, categoryId, channelId, keyword, limit, offset)
+    }
 }

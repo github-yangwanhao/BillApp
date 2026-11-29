@@ -44,4 +44,10 @@ class IncomeBillRepository(
     /** 某分类下有多少条收入账单 */
     suspend fun countByCategoryId(categoryId: Int): Int =
         incomeBillDao.countByCategoryId(categoryId)
+
+    /** 🆕 搜索收入 */
+    suspend fun searchBills(startDate: Int?, endDate: Int?, minAmount: Int?, maxAmount: Int?,
+                            categoryId: Int?, keyword: String, limit: Int, offset: Int): List<IncomeBill> {
+        return incomeBillDao.searchBills(startDate, endDate, minAmount, maxAmount, categoryId, keyword, limit, offset)
+    }
 }

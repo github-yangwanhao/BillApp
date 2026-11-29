@@ -26,6 +26,13 @@ class BillListAdapter(
 
     private val items = mutableListOf<Any>()
 
+    // 🔥 搜索关键词（空字符串代表不高亮）
+    var searchKeyword: String = ""
+        set(value) {
+            field = value
+            notifyDataSetChanged()
+        }
+
     @SuppressLint("NotifyDataSetChanged")
     fun submitList(newItems: List<Any>) {
         items.clear()
@@ -74,9 +81,10 @@ class BillListAdapter(
             }
             is BillItem -> {
                 val billHolder = holder as BillItemViewHolder
-                billHolder.bind(item, onItemClick, onItemLongClick)
+                // 🔥 把 searchKeyword 传给 ViewHolder
+                billHolder.bind(item, searchKeyword, onItemClick, onItemLongClick)
 
-                // 🔥 判断月份边界，控制卡片圆角
+                // 判断月份边界，控制卡片圆角
                 val isFirstInMonth = position == 0 || items[position - 1] is MonthHeader
                 val isLastInMonth = position == items.size - 1 ||
                         items[position + 1] is MonthHeader ||
@@ -143,10 +151,11 @@ class BillListAdapter(
         @SuppressLint("DefaultLocale", "SetTextI18n")
         fun bind(
             bill: BillItem,
+            keyword: String, // 🔥 接收关键词
             onItemClick: (BillItem) -> Unit,
             onItemLongClick: (BillItem) -> Unit
         ) {
-            // 🔥 分类头像：有内置图标 → 显示图标；无内置 → 显示首字 + 稳定色
+            // 头像
             val hasBuiltin = CategoryIconHelper.hasBuiltinBillListIcon(bill.categoryName)
             if (hasBuiltin) {
                 val iconData = CategoryIconHelper.getBillListIcon(bill.categoryName)
@@ -161,8 +170,8 @@ class BillListAdapter(
                 setContainerColor(AvatarHelper.colorFor(bill.categoryName))
             }
 
-            // 分类名
-            tvCategory.text = bill.categoryName
+            // 🔥 分类名高亮
+            tvCategory.text = highlightKeyword(bill.categoryName, keyword)
 
             // 支付方式标签
             tvChannel.text = bill.channelName
@@ -182,12 +191,12 @@ class BillListAdapter(
                 tvDate.visibility = View.GONE
             }
 
-            // 备注
+            // 🔥 备注高亮
             if (bill.remark.isEmpty()) {
                 tvRemark.visibility = View.GONE
             } else {
                 tvRemark.visibility = View.VISIBLE
-                tvRemark.text = bill.remark
+                tvRemark.text = highlightKeyword(bill.remark, keyword)
             }
 
             // 金额
@@ -209,7 +218,25 @@ class BillListAdapter(
             }
         }
 
-        /** 🆕 给容器换背景色（mutate 避免多行共享 drawable 串色） */
+        /** 🔥 关键词高亮（橙色） */
+        private fun highlightKeyword(text: String, keyword: String): CharSequence {
+            if (keyword.isEmpty()) return text
+            val spannable = android.text.SpannableString(text)
+            var startIndex = text.indexOf(keyword, ignoreCase = true)
+            while (startIndex >= 0) {
+                val endIndex = startIndex + keyword.length
+                spannable.setSpan(
+                    android.text.style.ForegroundColorSpan(0xFFFF922B.toInt()), // 橙色
+                    startIndex,
+                    endIndex,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                startIndex = text.indexOf(keyword, startIndex + 1, ignoreCase = true)
+            }
+            return spannable
+        }
+
+        /** 给容器换背景色 */
         private fun setContainerColor(color: Int) {
             val bg = (txIconContainer.background?.mutate() as? GradientDrawable) ?: return
             bg.setColor(color)
