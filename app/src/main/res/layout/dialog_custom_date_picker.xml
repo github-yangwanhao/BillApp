@@ -121,6 +121,7 @@
             android:layout_weight="1"
             android:rowCount="6"
             android:columnCount="7"
+            android:minHeight="330dp"
             android:layout_marginBottom="16dp" />
     </LinearLayout>
 

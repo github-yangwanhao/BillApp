@@ -377,6 +377,14 @@ class CustomDatePickerDialog(
             grid?.addView(dayView)
         }
 
+        // 🆕 补齐尾部空白格子，强制保持 6 行高度，彻底解决切换月份时 UI 上下跳动的问题
+        val totalCells = 6 * 7 // 42 个格子
+        val occupiedCells = (firstDayInChina - 1) + daysInMonth
+        val emptyTrailing = totalCells - occupiedCells
+        for (i in 0 until emptyTrailing) {
+            val emptyView = createDayView("", isToday = false, isSelected = false, isDisabled = true)
+            grid?.addView(emptyView)
+        }
         grid?.requestLayout()
     }
 
@@ -408,11 +416,15 @@ class CustomDatePickerDialog(
             }
 
             if (isDisabled) {
-                background = ContextCompat.getDrawable(context, R.drawable.bg_day_disabled)
-                setTextColor(ContextCompat.getColor(context, R.color.day_text_disabled))
+                // 🆕 如果 text 为空（说明是占位格子），就不设置灰色背景
+                if (text.isNotEmpty()) {
+                    background = ContextCompat.getDrawable(context, R.drawable.bg_day_disabled)
+                    setTextColor(ContextCompat.getColor(context, R.color.day_text_disabled))
+                }
                 isClickable = false
                 isFocusable = false
             } else {
+                // ... 原有的选中、今天、普通日期逻辑不变 else {
                 background = when {
                     isSelected -> ContextCompat.getDrawable(context, R.drawable.bg_range_start)
                     isToday -> ContextCompat.getDrawable(context, R.drawable.bg_day_today)
