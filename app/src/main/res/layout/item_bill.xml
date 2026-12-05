@@ -65,6 +65,22 @@
                     android:textSize="17sp"
                     android:textStyle="bold" />
 
+                <!-- 🆕 分期分摊标签 -->
+                <TextView
+                    android:id="@+id/tvInstallmentTag"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_installment_tag"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
+                    android:textColor="#E67700"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
                 <TextView
                     android:id="@+id/tvChannel"
                     android:layout_width="wrap_content"

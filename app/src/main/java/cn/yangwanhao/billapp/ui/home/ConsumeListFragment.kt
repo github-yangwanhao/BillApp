@@ -55,10 +55,6 @@ class ConsumeListFragment : Fragment() {
             homeFragment.consumeViewModel.adapterItems.observe(viewLifecycleOwner) { items ->
                 // 安全处理：如果 items 为 null，当作空列表
                 val safeItems = items ?: emptyList()
-
-                // 🔥 打印日志，方便调试
-                android.util.Log.d("ConsumeList", "收到数据，条数: ${safeItems.size}")
-
                 adapter.submitList(safeItems)
                 binding.swipeRefreshLayout.isRefreshing = false
 
@@ -83,6 +79,17 @@ class ConsumeListFragment : Fragment() {
                         (parentFragment as? HomeFragment)?.loadMoreConsume()
                     }
                 }
+                // 🆕 获取吸顶月份
+                val firstVisible = layoutManager.findFirstVisibleItemPosition()
+                if (firstVisible != RecyclerView.NO_POSITION) {
+                    val item = adapter.currentItems().getOrNull(firstVisible)
+                    if (item is BillListAdapter.BillItem) {
+                        // 直接用 displayDate / 100 得到月份
+                        (parentFragment as? HomeFragment)?.onConsumeScrollMonthChanged(item.displayDate / 100)
+                    } else if (item is BillListAdapter.DayHeader) {
+                        (parentFragment as? HomeFragment)?.onConsumeScrollMonthChanged(item.displayDate / 100)
+                    }
+                }
             }
         })
     }
@@ -94,17 +101,15 @@ class ConsumeListFragment : Fragment() {
         if (isEmpty) {
             binding.emptyView.visibility = View.VISIBLE
             binding.recyclerView.visibility = View.GONE
-            android.util.Log.d("ConsumeList", "显示空状态")
         } else {
             binding.emptyView.visibility = View.GONE
             binding.recyclerView.visibility = View.VISIBLE
-            android.util.Log.d("ConsumeList", "隐藏空状态")
         }
     }
 
     // ============================================================
-//  点击查看详情（含编辑按钮）
-// ============================================================
+    //  点击查看详情（含编辑按钮）
+    // ============================================================
     @SuppressLint("DefaultLocale")
     private fun showBillDetail(bill: BillListAdapter.BillItem) {
         val dateStr = DateUtil.dateIntToDisplay(bill.payDate)
@@ -132,13 +137,9 @@ class ConsumeListFragment : Fragment() {
             .show()
     }
 
-    // ============================================================
-    //  🔥 打开编辑对话框
-    // ============================================================
     private fun showEditDialog(billId: Long) {
         val dialog = AddExpenseDialogFragment.newInstanceForEdit(billId)
         dialog.setOnSaveSuccessListener {
-            // 编辑成功后刷新列表 + 统计卡片
             (parentFragment as? HomeFragment)?.refreshConsume()
         }
         dialog.show(parentFragmentManager, "EditExpenseDialog")
@@ -149,7 +150,6 @@ class ConsumeListFragment : Fragment() {
     // ============================================================
     @SuppressLint("DefaultLocale")
     private fun showDeleteConfirm(bill: BillListAdapter.BillItem) {
-        // 构建详细信息
         val dateStr = DateUtil.dateIntToDisplay(bill.payDate)
         val amountYuan = bill.amount / 100.0
         val amountStr = String.format("%.2f", amountYuan)

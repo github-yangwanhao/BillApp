@@ -15,6 +15,7 @@ import cn.yangwanhao.billapp.ui.adapter.IncomeListAdapter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 
 class SearchViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -67,11 +68,10 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * 🆕 核心方法：开始搜索（用于首次进入和下拉刷新）
+     * 核心方法：开始搜索（用于首次进入和下拉刷新）
      */
     private var currentFilter = SearchFilter()
 
-    // 修改触发搜索的方法
     fun doSearch(keyword: String, filter: SearchFilter) {
         if (isLoading) return
         currentKeyword = keyword
@@ -105,7 +105,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * 🆕 加载下一页（供 UI 上滑触发）
+     * 加载下一页（供 UI 上滑触发）
      */
     fun loadNextPage() {
         if (isLoading || isAllLoaded || !isRefreshReady) return
@@ -127,13 +127,11 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 _rawExpenseBills.addAll(newBills)
 
-                // 🔥 关键修复：用局部变量算出 hasMore
                 val hasMoreNow = newBills.size == pageSize
                 isAllLoaded = !hasMoreNow
                 _hasMore.postValue(hasMoreNow)
                 currentPage++
 
-                // 🔥 把 hasMoreNow 传给 convert 方法
                 val items = withContext(Dispatchers.IO) { convertExpenseList(_rawExpenseBills, hasMoreNow) }
                 _expenseResults.postValue(items)
                 if (offset == 0) _isEmpty.postValue(items.isEmpty() || (items.size == 1 && items[0] is BillListAdapter.LoadingPlaceholder))
@@ -146,7 +144,6 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 _rawIncomeBills.addAll(newBills)
 
-                // 🔥 关键修复
                 val hasMoreNow = newBills.size == pageSize
                 isAllLoaded = !hasMoreNow
                 _hasMore.postValue(hasMoreNow)
@@ -164,12 +161,15 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // 🔥 增加 hasMore 入参
     private fun convertExpenseList(bills: List<cn.yangwanhao.billapp.entity.ConsumeBill>, hasMore: Boolean): List<Any> {
         val items = mutableListOf<Any>()
         for (bill in bills) {
             val categoryName = categoryMap[bill.categoryId] ?: "未知分类"
             val channelName = channelMap[bill.payChannelId] ?: "未知渠道"
+
+            // 🆕 计算 displayDate
+            val displayDate = getDisplayDate(bill.billMonth, bill.payDate)
+
             items.add(
                 BillListAdapter.BillItem(
                     id = bill.id,
@@ -179,7 +179,8 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                     isIncome = false,
                     remark = bill.remark,
                     payDate = bill.payDate,
-                    billMonth = bill.billMonth
+                    billMonth = bill.billMonth,
+                    displayDate = displayDate // 🆕 传入
                 )
             )
         }
@@ -189,11 +190,14 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         return items
     }
 
-    // 🔥 增加 hasMore 入参
     private fun convertIncomeList(bills: List<cn.yangwanhao.billapp.entity.IncomeBill>, hasMore: Boolean): List<IncomeListAdapter.IncomeListItem> {
         val items = mutableListOf<IncomeListAdapter.IncomeListItem>()
         for (bill in bills) {
             val categoryName = categoryMap[bill.categoryId] ?: "未知分类"
+
+            // 🆕 计算 displayDate
+            val displayDate = getDisplayDate(bill.billMonth, bill.postDate)
+
             items.add(
                 IncomeListAdapter.IncomeListItem.IncomeItem(
                     id = bill.id,
@@ -201,6 +205,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                     amount = bill.amount,
                     postDate = bill.postDate,
                     billMonth = bill.billMonth,
+                    displayDate = displayDate, // 🆕 传入
                     remark = bill.remark,
                     createTime = bill.createTime
                 )
@@ -210,6 +215,19 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             items.add(IncomeListAdapter.IncomeListItem.LoadingPlaceholder(isLoading = hasMore))
         }
         return items
+    }
+
+    // 🆕 核心工具方法：合并 billMonth 和 日期，生成虚拟日期 yyyyMMdd
+    private fun getDisplayDate(billMonth: Int, date: Int): Int {
+        val year = billMonth / 100
+        val month = billMonth % 100
+        var day = date % 100
+
+        val cal = Calendar.getInstance().apply { set(year, month - 1, 1) }
+        val maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        if (day > maxDay) day = maxDay
+
+        return billMonth * 100 + day
     }
 
     fun deleteExpenseBill(billId: Long, onSuccess: () -> Unit) {

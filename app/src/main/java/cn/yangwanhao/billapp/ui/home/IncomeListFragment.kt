@@ -44,26 +44,21 @@ class IncomeListFragment : Fragment() {
         )
         binding.rvIncomeList.adapter = adapter
 
-        // 初始显示空状态，避免数据加载前闪白
         showEmptyState(true)
 
-        // 🔥 下拉刷新
         binding.swipeRefreshLayoutIncome.setOnRefreshListener {
             (parentFragment as? HomeFragment)?.refreshIncome()
         }
 
-        // 监听列表数据（统计由 HomeFragment 统一处理）
         (parentFragment as? HomeFragment)?.let { homeFragment ->
             homeFragment.incomeViewModel.adapterItems.observe(viewLifecycleOwner) { items ->
                 val safeItems = items ?: emptyList()
                 adapter.submitList(safeItems)
                 showEmptyState(safeItems.isEmpty())
-                // 🔥 关闭下拉刷新状态
                 binding.swipeRefreshLayoutIncome.isRefreshing = false
             }
         }
 
-        // 滚动加载更多
         binding.rvIncomeList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 super.onScrolled(recyclerView, dx, dy)
@@ -72,6 +67,17 @@ class IncomeListFragment : Fragment() {
                     val lastVisibleItem = layoutManager.findLastVisibleItemPosition()
                     if (lastVisibleItem >= totalItemCount - 3) {
                         (parentFragment as? HomeFragment)?.loadMoreIncome()
+                    }
+                }
+                // 🆕 获取吸顶月份
+                val firstVisible = layoutManager.findFirstVisibleItemPosition()
+                if (firstVisible != RecyclerView.NO_POSITION) {
+                    val item = adapter.currentItems().getOrNull(firstVisible)
+                    if (item is IncomeListAdapter.IncomeListItem.IncomeItem) {
+                        // 🔥 修复了这里：调用收入特有的月份更新方法
+                        (parentFragment as? HomeFragment)?.onIncomeScrollMonthChanged(item.displayDate / 100)
+                    } else if (item is IncomeListAdapter.IncomeListItem.DayHeader) {
+                        (parentFragment as? HomeFragment)?.onIncomeScrollMonthChanged(item.displayDate / 100)
                     }
                 }
             }
@@ -83,9 +89,6 @@ class IncomeListFragment : Fragment() {
         binding.rvIncomeList.visibility = if (isEmpty) View.GONE else View.VISIBLE
     }
 
-    // ============================================================
-//  点击查看详情（含编辑按钮）
-// ============================================================
     @SuppressLint("DefaultLocale")
     private fun showIncomeDetail(item: IncomeListAdapter.IncomeListItem.IncomeItem) {
         val dateStr = DateUtil.dateIntToDisplay(item.postDate)
@@ -111,16 +114,11 @@ class IncomeListFragment : Fragment() {
             .show()
     }
 
-    // ============================================================
-    //  🔥 打开编辑对话框
-    // ============================================================
     private fun showEditDialog(billId: Long) {
         val dialog = IncomeAddDialogFragment.newInstanceForEdit(billId)
         dialog.setOnSaveSuccessListener {
-            // 编辑成功后刷新列表 + 统计卡片
             val home = parentFragment as? HomeFragment
             home?.refreshIncome()
-            // 收入统计需要重新拉取（所属月份 + 金额可能变了）
             val currentMonth = java.util.Calendar.getInstance().let {
                 it.get(java.util.Calendar.YEAR) * 100 + (it.get(java.util.Calendar.MONTH) + 1)
             }
@@ -129,9 +127,6 @@ class IncomeListFragment : Fragment() {
         dialog.show(parentFragmentManager, "EditIncomeDialog")
     }
 
-    // ============================================================
-    //  长按删除
-    // ============================================================
     @SuppressLint("DefaultLocale")
     private fun showDeleteConfirm(item: IncomeListAdapter.IncomeListItem.IncomeItem) {
         val dateStr = DateUtil.dateIntToDisplay(item.postDate)

@@ -1,6 +1,7 @@
 package cn.yangwanhao.billapp.repository
 
 import cn.yangwanhao.billapp.dao.IncomeBillDao
+import cn.yangwanhao.billapp.dto.DaySum
 import cn.yangwanhao.billapp.entity.IncomeBill
 
 class IncomeBillRepository(
@@ -49,5 +50,9 @@ class IncomeBillRepository(
     suspend fun searchBills(startDate: Int?, endDate: Int?, minAmount: Int?, maxAmount: Int?,
                             categoryId: Int?, keyword: String, limit: Int, offset: Int): List<IncomeBill> {
         return incomeBillDao.searchBills(startDate, endDate, minAmount, maxAmount, categoryId, keyword, limit, offset)
+    }
+
+    suspend fun getDayTotalsByMonths(months: List<Int>): List<DaySum> {
+        return incomeBillDao.getDayTotalsByMonths(months)
     }
 }

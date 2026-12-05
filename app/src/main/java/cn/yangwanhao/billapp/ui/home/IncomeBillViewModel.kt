@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
+import cn.yangwanhao.billapp.common.Constant
 import cn.yangwanhao.billapp.database.BillDatabase
 import cn.yangwanhao.billapp.entity.IncomeBill
 import cn.yangwanhao.billapp.repository.DictRepository
@@ -28,13 +29,18 @@ class IncomeBillViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _rawBills = mutableListOf<IncomeBill>()
 
+    private var categoryMap: Map<Int, String> = emptyMap()
+
+    // 🔥 日汇总缓存池 & 已加载月份记录
+    private val dayTotalsMap = mutableMapOf<Int, Int>()
+    private val loadedMonths = mutableSetOf<Int>()
+
     private val _adapterItems = MutableLiveData<List<IncomeListAdapter.IncomeListItem>?>()
     val adapterItems: LiveData<List<IncomeListAdapter.IncomeListItem>?> = _adapterItems
 
     private val _hasMore = MutableLiveData(true)
     val hasMore: LiveData<Boolean> = _hasMore
 
-    // ========== 统计信息（按所属月份 bill_month） ==========
     private val _monthlyTotal = MutableLiveData(0)
     val monthlyTotal: LiveData<Int> = _monthlyTotal
 
@@ -43,7 +49,7 @@ class IncomeBillViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _crossMonthCount = MutableLiveData(0)
     val crossMonthCount: LiveData<Int> = _crossMonthCount
-    // 🔥 分页加载锁
+
     private var isLoadingNextPage = false
 
     fun loadFirstPage() {
@@ -52,83 +58,98 @@ class IncomeBillViewModel(application: Application) : AndroidViewModel(applicati
         isLoadingNextPage = false
         _rawBills.clear()
         _adapterItems.value = null
-        loadNextPage()
-    }
-
-    fun loadNextPage() {
-        if (isAllLoaded || isLoadingNextPage) return
-
-        isLoadingNextPage = true
+        dayTotalsMap.clear()
+        loadedMonths.clear()
 
         viewModelScope.launch {
             try {
-                val offset = currentPage * pageSize
-                val newBills = incomeBillRepository.getBillsPaged(pageSize, offset)
-                _rawBills.addAll(newBills)
-
-                if (newBills.size < pageSize) {
-                    isAllLoaded = true
-                    _hasMore.value = false
-                } else {
-                    _hasMore.value = true
+                if (categoryMap.isEmpty()) {
+                    withContext(Dispatchers.IO) {
+                        val categories = dictRepository.getAllByKey(Constant.DICT_KEY_INCOME_CATEGORY)
+                        categoryMap = categories.associate { it.id.toInt() to it.dictValue }
+                    }
                 }
-
-                val items = withContext(Dispatchers.IO) {
-                    convertToAdapterItems(_rawBills)
-                }
-                _adapterItems.postValue(items)
-                currentPage++
+                loadNextPageInternal()
             } catch (e: Exception) {
                 e.printStackTrace()
                 _adapterItems.postValue(emptyList())
-            } finally {
-                isLoadingNextPage = false     // 🔥 释放锁
             }
         }
     }
 
-    private suspend fun convertToAdapterItems(
-        bills: List<IncomeBill>
-    ): List<IncomeListAdapter.IncomeListItem> {
+    fun loadNextPage() {
+        if (isAllLoaded || isLoadingNextPage) return
+        viewModelScope.launch {
+            loadNextPageInternal()
+        }
+    }
+
+    private suspend fun loadNextPageInternal() {
+        if (isAllLoaded || isLoadingNextPage) return
+        isLoadingNextPage = true
+
+        try {
+            val offset = currentPage * pageSize
+            val newBills = incomeBillRepository.getBillsPaged(pageSize, offset)
+
+            // 🔥 按需加载日汇总
+            val newMonths = newBills.map { it.billMonth }.distinct().filter { !loadedMonths.contains(it) }
+            if (newMonths.isNotEmpty()) {
+                val totals = incomeBillRepository.getDayTotalsByMonths(newMonths)
+                totals.forEach { dayTotalsMap[it.date] = it.total }
+                loadedMonths.addAll(newMonths)
+            }
+
+            _rawBills.addAll(newBills)
+
+            if (newBills.size < pageSize) {
+                isAllLoaded = true
+                _hasMore.postValue(false)
+            } else {
+                _hasMore.postValue(true)
+            }
+            currentPage++
+
+            val items = withContext(Dispatchers.IO) {
+                convertToAdapterItems(_rawBills)
+            }
+            _adapterItems.postValue(items)
+
+        } catch (e: Exception) {
+            e.printStackTrace()
+            _adapterItems.postValue(emptyList())
+        } finally {
+            isLoadingNextPage = false
+        }
+    }
+
+    private fun convertToAdapterItems(bills: List<IncomeBill>): List<IncomeListAdapter.IncomeListItem> {
         if (bills.isEmpty()) return emptyList()
 
         val items = mutableListOf<IncomeListAdapter.IncomeListItem>()
-        val sortedBills = bills.sortedWith(
-            compareByDescending<IncomeBill> { it.billMonth }
-                .thenByDescending { it.createTime }
-        )
+        var lastDisplayDate = 0
 
-        var lastMonth = 0
-        var monthTotal = 0
-        var monthBills = mutableListOf<IncomeListAdapter.IncomeListItem.IncomeItem>()
+        for (bill in bills) {
+            val displayDate = getDisplayDate(bill.billMonth, bill.postDate)
 
-        for (bill in sortedBills) {
-            val categoryName = dictRepository.getCategoryName(bill.categoryId)
+            if (displayDate != lastDisplayDate) {
+                lastDisplayDate = displayDate
+                val total = dayTotalsMap[displayDate] ?: 0
+                items.add(IncomeListAdapter.IncomeListItem.DayHeader(displayDate = displayDate, billMonth = bill.billMonth, total = total, isIncome = true))
+            }
+
+            val categoryName = categoryMap[bill.categoryId] ?: "未知分类"
             val item = IncomeListAdapter.IncomeListItem.IncomeItem(
                 id = bill.id,
                 categoryName = categoryName,
                 amount = bill.amount,
                 postDate = bill.postDate,
                 billMonth = bill.billMonth,
+                displayDate = displayDate,
                 remark = bill.remark,
                 createTime = bill.createTime
             )
-
-            if (bill.billMonth != lastMonth && lastMonth != 0) {
-                items.add(IncomeListAdapter.IncomeListItem.MonthHeader(lastMonth, monthTotal))
-                items.addAll(monthBills)
-                monthBills = mutableListOf()
-                monthTotal = 0
-            }
-
-            lastMonth = bill.billMonth
-            monthTotal += bill.amount
-            monthBills.add(item)
-        }
-
-        if (lastMonth != 0) {
-            items.add(IncomeListAdapter.IncomeListItem.MonthHeader(lastMonth, monthTotal))
-            items.addAll(monthBills)
+            items.add(item)
         }
 
         if (_hasMore.value == true) {
@@ -139,9 +160,14 @@ class IncomeBillViewModel(application: Application) : AndroidViewModel(applicati
         return items
     }
 
-    /**
-     * 加载某个月（按所属月份 bill_month）的统计信息
-     */
+    private fun getDisplayDate(billMonth: Int, postDate: Int): Int {
+        return if (billMonth == postDate / 100) {
+            postDate
+        } else {
+            billMonth * 100 + 1
+        }
+    }
+
     fun loadMonthStats(billMonth: Int) {
         viewModelScope.launch {
             try {

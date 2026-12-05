@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import cn.yangwanhao.billapp.dto.DaySum
 import cn.yangwanhao.billapp.dto.MonthSummary
 import cn.yangwanhao.billapp.dto.MonthTotal
 import cn.yangwanhao.billapp.entity.ConsumeBill
@@ -196,4 +197,17 @@ interface ConsumeBillDao {
         startDate: Int?, endDate: Int?, minAmount: Int?, maxAmount: Int?,
         categoryId: Int?, channelId: Int?, keyword: String, limit: Int, offset: Int
     ): List<ConsumeBill>
+
+    /**
+     * 🔥 按需查询：只获取指定月份集合的日汇总
+     */
+    @Query("""
+        SELECT 
+            (CASE WHEN BILL_MONTH = PAY_DATE / 100 THEN PAY_DATE ELSE BILL_MONTH * 100 + 1 END) AS date, 
+            COALESCE(SUM(AMOUNT), 0) AS total 
+        FROM consume_bill 
+        WHERE BILL_MONTH IN (:months)
+        GROUP BY date
+    """)
+    suspend fun getDayTotalsByMonths(months: List<Int>): List<DaySum>
 }

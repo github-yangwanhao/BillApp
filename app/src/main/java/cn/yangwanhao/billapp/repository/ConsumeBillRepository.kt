@@ -1,6 +1,7 @@
 package cn.yangwanhao.billapp.repository
 
 import cn.yangwanhao.billapp.dao.ConsumeBillDao
+import cn.yangwanhao.billapp.dto.DaySum
 import cn.yangwanhao.billapp.dto.MonthSummary
 import cn.yangwanhao.billapp.dto.MonthTotal
 import cn.yangwanhao.billapp.entity.ConsumeBill
@@ -91,5 +92,9 @@ class ConsumeBillRepository(
     suspend fun searchBills(startDate: Int?, endDate: Int?, minAmount: Int?, maxAmount: Int?,
                             categoryId: Int?, channelId: Int?, keyword: String, limit: Int, offset: Int): List<ConsumeBill> {
         return consumeBillDao.searchBills(startDate, endDate, minAmount, maxAmount, categoryId, channelId, keyword, limit, offset)
+    }
+
+    suspend fun getDayTotalsByMonths(months: List<Int>): List<DaySum> {
+        return consumeBillDao.getDayTotalsByMonths(months)
     }
 }

@@ -27,6 +27,10 @@ class HomeFragment : Fragment() {
     val consumeViewModel: ConsumeBillViewModel by viewModels()
     val incomeViewModel: IncomeBillViewModel by viewModels()
 
+    // 当前列表展示的月份（默认当月）
+    private var currentDisplayConsumeMonth = currentMonth
+    private var currentDisplayIncomeMonth = currentMonth
+
     private var currentTab = 0
 
     private val currentMonth: Int
@@ -112,7 +116,8 @@ class HomeFragment : Fragment() {
     private fun setupObservers() {
         // 支出列表变化时刷新支出统计
         consumeViewModel.adapterItems.observe(viewLifecycleOwner) {
-            loadStats()
+            loadStats() // 默认回显
+            currentDisplayConsumeMonth = currentMonth
         }
 
         // 收入统计 LiveData（由 HomeFragment 统一更新顶部卡片）
@@ -237,4 +242,46 @@ class HomeFragment : Fragment() {
         super.onDestroyView()
         _binding = null
     }
+
+    // 🆕 接收列表的滑动通知（支出）
+    fun onConsumeScrollMonthChanged(month: Int) {
+        if (month == currentDisplayConsumeMonth) return
+        currentDisplayConsumeMonth = month
+        loadConsumeStatsForMonth(month)
+    }
+
+    // 🆕 接收列表的滑动通知（收入）
+    fun onIncomeScrollMonthChanged(month: Int) {
+        if (month == currentDisplayIncomeMonth) return
+        currentDisplayIncomeMonth = month
+        // 如果你的 IncomeViewModel 有指定月份的统计方法，调用它
+        incomeViewModel.loadMonthStats(month)
+    }
+
+    // 🆕 核心：用 SQL 查指定月份的支出统计
+    private fun loadConsumeStatsForMonth(month: Int) {
+        lifecycleScope.launch {
+            try {
+                val summary = withContext(Dispatchers.IO) {
+                    consumeViewModel.consumeBillRepository.getMonthSummary(month)
+                }
+                withContext(Dispatchers.Main) {
+                    val yuan = summary.totalAmount / 100.0
+                    // 更新顶部卡片文案
+                    val monthStr = if (month / 100 == java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)) {
+                        "${month % 100}月"
+                    } else {
+                        "${month / 100}年${month % 100}月"
+                    }
+                    binding.homeStatsLabel.text = "${monthStr}支出"
+                    binding.homeStatsAmount.text = "¥${String.format("%.2f", yuan)}"
+                    binding.homeStatsBadge.text = "共 ${summary.count} 笔"
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    // 原有的 loadStats() 可以把目标月份传进去，或者直接改成调用 loadConsumeStatsForMonth(currentMonth)
 }
